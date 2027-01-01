@@ -47,6 +47,8 @@
 
     <!-- SMS export (opt-in on the Export tab): reads the messages of the chosen days -->
     <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- READ_SMS implies telephony hardware; optional so tablets without SMS can install -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Storage for local exports (legacy — scoped storage used on 33+) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"

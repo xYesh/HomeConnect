@@ -97,8 +97,10 @@ class SmsRepositoryTest {
                 metadata = metadata,
             )
         val encoded = json.encodeToString(record)
-        assertTrue(encoded.contains("\"total_messages\": 1"))
-        assertEquals(record, json.decodeFromString<DailyHealthRecord>(encoded))
+        assertTrue(encoded.contains("\"sms\""))
+        val restored = json.decodeFromString<DailyHealthRecord>(encoded)
+        assertEquals(record, restored)
+        assertEquals("VM-HDFCBK", restored.sms?.messages?.single()?.sender)
     }
 
     @Test
