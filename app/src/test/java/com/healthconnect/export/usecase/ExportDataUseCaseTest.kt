@@ -33,7 +33,6 @@ class ExportDataUseCaseTest {
         ExportConfig(
             enabledTypes = setOf(HealthDataType.STEPS, HealthDataType.HEART_RATE),
             frequency = ExportFrequency.DAILY,
-            autoSyncDrive = false,
             outputDirectory = "HealthConnectExport",
         )
 

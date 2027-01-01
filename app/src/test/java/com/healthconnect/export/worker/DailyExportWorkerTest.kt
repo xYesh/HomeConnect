@@ -39,9 +39,6 @@ class DailyExportWorkerTest {
     private lateinit var mockLocalRepo: LocalExportRepository
 
     @Mock
-    private lateinit var mockDriveRepo: GoogleDriveRepository
-
-    @Mock
     private lateinit var mockWebhookRepo: WebhookRepository
 
     private lateinit var mockApp: Application
@@ -128,7 +125,6 @@ class DailyExportWorkerTest {
         // Replace repos with mocks via reflection
         setField(worker, "healthRepo", mockHealthRepo)
         setField(worker, "localRepo", mockLocalRepo)
-        setField(worker, "driveRepo", mockDriveRepo)
         setField(worker, "webhookRepo", mockWebhookRepo)
 
         return worker
@@ -139,13 +135,12 @@ class DailyExportWorkerTest {
     // =============================================
 
     @Test
-    fun `successful export saves records syncs to drive and sends webhook`() {
+    fun `successful export saves records and sends webhook`() {
         runBlocking {
             val config =
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS, HealthDataType.HEART_RATE),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = true,
                     webhookUrl = "https://example.com/hook",
                     webhookAuthToken = "test-token",
                     autoSendWebhook = true,
@@ -162,8 +157,6 @@ class DailyExportWorkerTest {
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
             whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(files)
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(true)
-            whenever(mockDriveRepo.uploadFile(any(), any())).thenReturn("file_id")
             whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull())).thenReturn(WebhookResult.Success(200, "ok"))
 
             val worker = createWorker(config)
@@ -173,7 +166,6 @@ class DailyExportWorkerTest {
 
             verify(mockHealthRepo).readPeriodInBatch(any(), any(), eq(config.enabledTypes), anyOrNull(), anyOrNull())
             verify(mockLocalRepo).saveRecords(eq(records), eq(config))
-            verify(mockDriveRepo, atLeastOnce()).uploadFile(any(), any())
             verify(mockWebhookRepo).sendRecords(eq(config.webhookUrl), eq(records), eq(config.webhookAuthToken))
         }
     }
@@ -185,7 +177,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = false,
                 )
 
@@ -208,7 +199,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = false,
                 )
 
@@ -230,7 +220,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = false,
                 )
 
@@ -253,7 +242,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     webhookUrl = "https://example.com/hook",
                     autoSendWebhook = true,
                 )
@@ -283,7 +271,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = false,
                 )
 
@@ -304,7 +291,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = false,
                 )
 
@@ -325,7 +311,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = false,
                     webhookUrl = "https://example.com/hook",
                 )
@@ -352,42 +337,10 @@ class DailyExportWorkerTest {
     }
 
     @Test
-    fun `drive sync disabled does not upload`() {
-        runBlocking {
-            val config =
-                ExportConfig(
-                    enabledTypes = setOf(HealthDataType.STEPS),
-                    frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
-                    autoSendWebhook = false,
-                )
-            val records =
-                listOf(
-                    DailyHealthRecord(
-                        date = LocalDate.now().minusDays(1).toString(),
-                        steps = StepsData(totalSteps = 5000, recordsCount = 100),
-                        metadata = ExportMetadata("1.0.0", "2026-05-25T12:00:00", "UTC"),
-                    ),
-                )
-            val files = listOf(File(tempDir, "health_yesterday.json"))
-
-            whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
-            whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(files)
-
-            val worker = createWorker(config)
-            val result = worker.doWork()
-
-            assertEquals(ListenableWorker.Result.success(), result)
-
-            verify(mockDriveRepo, never()).uploadFile(any(), any())
-        }
-    }
-
-    @Test
     fun `default config when no input data`() {
         runBlocking {
             // When no input data, the worker should use a default config
-            // with ALL types, DAILY frequency, autoSyncDrive=true
+            // with ALL types and DAILY frequency
             val records =
                 listOf(
                     DailyHealthRecord(
@@ -402,8 +355,6 @@ class DailyExportWorkerTest {
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), eq(HealthDataType.entries.toSet()), anyOrNull(), anyOrNull()))
                 .thenReturn(records)
             whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(files)
-            // Default autoSyncDrive=true, but drive may or may not be signed in
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(false)
 
             // No config passed → empty input data
             val worker = createWorker(config = null)
@@ -428,7 +379,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 autoSendWebhook = false,
             )
 
@@ -448,7 +398,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 autoSendWebhook = false,
                 scheduleHour = 7,
             )
@@ -466,7 +415,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.WEEKLY,
-                autoSyncDrive = false,
                 autoSendWebhook = false,
                 scheduleHour = 23,
             )
@@ -480,7 +428,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.WEEKLY,
-                autoSyncDrive = false,
                 autoSendWebhook = false,
             )
 
@@ -494,7 +441,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 autoSendWebhook = false,
             )
 
@@ -506,7 +452,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.MANUAL,
-                autoSyncDrive = false,
                 autoSendWebhook = false,
             )
         DailyExportWorker.schedule(mockApp, manualConfig)
@@ -518,7 +463,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 autoSendWebhook = false,
             )
         DailyExportWorker.schedule(mockApp, config)
@@ -538,7 +482,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 autoSendWebhook = false,
             )
         DailyExportWorker.schedule(mockApp, config)
@@ -557,7 +500,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -577,7 +519,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = false,
             )
@@ -592,7 +533,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -608,7 +548,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "   ",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -624,7 +563,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -640,7 +578,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -657,7 +594,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -679,7 +615,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -690,7 +625,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.MANUAL,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -704,7 +638,6 @@ class DailyExportWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -712,45 +645,6 @@ class DailyExportWorkerTest {
 
         // cancel() should cancel both
         DailyExportWorker.cancel(mockApp)
-    }
-
-    // =============================================
-    // Drive sync — additional scenarios
-    // =============================================
-
-    @Test
-    fun `drive upload exception causes retry`() {
-        runBlocking {
-            val config =
-                ExportConfig(
-                    enabledTypes = setOf(HealthDataType.STEPS),
-                    frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = true,
-                    autoSendWebhook = false,
-                )
-            val records =
-                listOf(
-                    DailyHealthRecord(
-                        date = LocalDate.now().minusDays(1).toString(),
-                        steps = StepsData(totalSteps = 5000, recordsCount = 100),
-                        metadata = ExportMetadata("1.0.0", "2026-05-25T12:00:00", "UTC"),
-                    ),
-                )
-            val files = listOf(File(tempDir, "health_yesterday.json"))
-
-            whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
-            whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(files)
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(true)
-            whenever(mockDriveRepo.uploadFile(any(), any()))
-                .thenThrow(RuntimeException("Drive upload failed"))
-
-            val worker = createWorker(config)
-            val result = worker.doWork()
-
-            // Generic exception propagates to catch → retry
-            assertEquals(ListenableWorker.Result.retry(), result)
-            verify(mockDriveRepo).uploadFile(any(), any())
-        }
     }
 
     // =============================================
@@ -764,7 +658,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = true,
                     webhookUrl = "", // blank URL
                 )
@@ -796,7 +689,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = true,
                     webhookUrl = "https://example.com/hook",
                 )
@@ -831,7 +723,6 @@ class DailyExportWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = false,
                     autoSendWebhook = true,
                     webhookUrl = "https://example.com/hook",
                     webhookAuthToken = "secret-token-123",
@@ -868,44 +759,4 @@ class DailyExportWorkerTest {
     // Combined scenarios
     // =============================================
 
-    @Test
-    fun `drive exception before webhook results in retry`() {
-        runBlocking {
-            val config =
-                ExportConfig(
-                    enabledTypes = setOf(HealthDataType.STEPS),
-                    frequency = ExportFrequency.DAILY,
-                    autoSyncDrive = true,
-                    autoSendWebhook = true,
-                    webhookUrl = "https://example.com/hook",
-                    webhookAuthToken = "token",
-                )
-            val records =
-                listOf(
-                    DailyHealthRecord(
-                        date = LocalDate.now().minusDays(1).toString(),
-                        steps = StepsData(totalSteps = 5000, recordsCount = 100),
-                        metadata = ExportMetadata("1.0.0", "2026-05-25T12:00:00", "UTC"),
-                    ),
-                )
-            val files = listOf(File(tempDir, "health_yesterday.json"))
-
-            whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
-            whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(files)
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(true)
-            whenever(mockDriveRepo.uploadFile(any(), any()))
-                .thenThrow(RuntimeException("Drive error"))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
-                .thenReturn(WebhookResult.Success(200, "OK"))
-
-            val worker = createWorker(config)
-            val result = worker.doWork()
-
-            // Drive exception propagates to catch → retry (webhook never reached)
-            assertEquals(ListenableWorker.Result.retry(), result)
-            verify(mockDriveRepo).uploadFile(any(), any())
-            // Webhook is not called because Drive exception interrupted the flow
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
-        }
-    }
 }

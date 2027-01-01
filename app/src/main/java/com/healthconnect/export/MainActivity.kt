@@ -9,7 +9,6 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -84,31 +83,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Launcher для согласия на доступ к Google Drive (AuthorizationClient)
-            val driveAuthorizationLauncher =
-                rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.StartIntentSenderForResult(),
-                ) { result ->
-                    viewModel.onDriveAuthorizationResult(result)
-                }
-
-            // Credential Manager и Google Sign-In требуют Activity-контекста,
-            // а Drive-скоуп запрашивается лениво — поэтому лончер и активити
-            // регистрируются в ViewModel/DriveManager.
-            DisposableEffect(driveAuthorizationLauncher) {
-                viewModel.setDriveAuthorizationLauncher { intentSender ->
-                    driveAuthorizationLauncher.launch(
-                        IntentSenderRequest.Builder(intentSender).build(),
-                    )
-                }
-                onDispose { viewModel.setDriveAuthorizationLauncher(null) }
-            }
-
-            DisposableEffect(Unit) {
-                viewModel.attachDriveActivity(this@MainActivity)
-                onDispose { viewModel.attachDriveActivity(null) }
-            }
-
             // Launcher для Health Connect permissions
             val healthPermissionLauncher =
                 rememberLauncherForActivityResult(
@@ -145,10 +119,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val onSignInClick: () -> Unit = {
-                viewModel.signInToDrive()
-            }
-
             val onRequestHealthPermissions: (Set<String>) -> Unit = { permissions ->
                 Log.d("MainActivity", "Launching permissions: $permissions")
                 try {
@@ -177,7 +147,6 @@ class MainActivity : ComponentActivity() {
                     ) {
                         ExportScreen(
                             viewModel = viewModel,
-                            onSignInClick = onSignInClick,
                             onRequestHealthPermissions = onRequestHealthPermissions,
                         )
                     }

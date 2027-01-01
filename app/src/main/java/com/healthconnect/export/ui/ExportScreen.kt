@@ -81,8 +81,6 @@ import com.healthconnect.export.data.HealthDataType
 import com.healthconnect.export.ui.components.DataSourceCard
 import com.healthconnect.export.ui.components.DataTypeCard
 import com.healthconnect.export.ui.components.DateRangeCard
-import com.healthconnect.export.ui.components.DriveStatusCard
-import com.healthconnect.export.ui.components.GoogleClientIdCard
 import com.healthconnect.export.ui.components.ExportSummaryCard
 import com.healthconnect.export.ui.components.ExportedFilesCard
 import com.healthconnect.export.ui.components.JsonViewerDialog
@@ -111,7 +109,6 @@ private enum class ExportDestination(
 @Composable
 fun ExportScreen(
     viewModel: ExportViewModel,
-    onSignInClick: () -> Unit,
     onRequestHealthPermissions: (Set<String>) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -260,7 +257,6 @@ fun ExportScreen(
                 IntegrationsContent(
                     uiState = uiState,
                     viewModel = viewModel,
-                    onSignInClick = onSignInClick,
                     modifier = Modifier.padding(paddingValues),
                 )
             ExportDestination.SCHEDULE ->
@@ -503,7 +499,6 @@ private fun EmptyHistoryCard() {
 private fun IntegrationsContent(
     uiState: com.healthconnect.export.viewmodel.ExportUiState,
     viewModel: ExportViewModel,
-    onSignInClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -513,45 +508,6 @@ private fun IntegrationsContent(
                 .padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            DriveStatusCard(
-                status = uiState.driveStatus,
-                onSync = viewModel::syncToDrive,
-                onSignInClick = onSignInClick,
-                onSignOutClick = viewModel::signOut,
-            )
-        }
-        item {
-            GoogleClientIdCard(
-                clientId = uiState.googleClientId,
-                hasCustomClientId = uiState.hasCustomGoogleClientId,
-                hasError = uiState.googleClientIdError,
-                signingSha1 = uiState.appSignatureSha1,
-                onSave = viewModel::applyGoogleClientId,
-                onReset = viewModel::resetGoogleClientId,
-            )
-        }
-        item {
-            MaterialCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Save,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = stringResource(R.string.auto_sync_drive),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    androidx.compose.material3.Switch(
-                        checked = uiState.autoSyncDrive,
-                        onCheckedChange = viewModel::setAutoSyncDrive,
-                    )
-                }
-            }
-        }
         item {
             WebhookCard(
                 webhookUrl = uiState.webhookUrl,

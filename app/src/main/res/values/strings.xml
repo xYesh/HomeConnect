@@ -8,16 +8,6 @@
     <string name="theme_switch_light">Switch to light</string>
     <string name="theme_switch_dark">Switch to dark</string>
 
-    <!-- Drive Status -->
-    <string name="drive_not_connected">Google Drive not connected</string>
-    <string name="drive_connected">Google Drive connected</string>
-    <string name="drive_syncing">Syncing…</string>
-    <string name="drive_synced">Synced: %d files</string>
-    <string name="drive_error">Error: %s</string>
-    <string name="sign_in">Sign in to Google</string>
-    <string name="sync_now">Sync</string>
-    <string name="sign_out">Sign out</string>
-
     <!-- Scheduled Export -->
     <string name="scheduled_export">Scheduled Export</string>
     <string name="enable_schedule">Enable Schedule</string>
@@ -91,9 +81,6 @@
     <string name="days_30">30 days</string>
     <string name="from_label">From</string>
     <string name="to_label">To</string>
-
-    <!-- Auto-sync -->
-    <string name="auto_sync_drive">Auto-sync with Google Drive</string>
 
     <!-- Export Button -->
     <string name="export_data_types">Export %d data types</string>
@@ -182,29 +169,6 @@
     <string name="vm_webhook_error">Webhook: error %1$d — %2$s</string>
     <string name="vm_permissions_granted">Permissions granted. Starting export…</string>
     <string name="vm_permissions_missing">Health Connect permissions not granted for: %s. Export is not possible. Open Health Connect app and grant access to these data types.</string>
-    <string name="vm_drive_connected">Google account connected: %s</string>
-    <string name="vm_drive_signin_failed">Google sign-in failed</string>
-    <string name="vm_drive_access_required">Google Drive access is required to sync</string>
-    <string name="vm_drive_access_denied">Google Drive access was not granted</string>
-    <string name="vm_drive_signed_out">Google account signed out</string>
-    <string name="vm_drive_not_connected">Google Drive not connected</string>
-    <string name="vm_drive_synced">Synced with Drive: %d files</string>
-    <string name="google_client_id_title">Google Cloud project</string>
-    <string name="google_client_id_configure">Use my own</string>
-    <string name="google_client_id_hide">Hide</string>
-    <string name="google_client_id_status_default">Using the built-in project (Drive sign-in is unavailable in the released APK).</string>
-    <string name="google_client_id_status_custom">Using your own Cloud project.</string>
-    <string name="google_client_id_help">Create an OAuth client in your own Google Cloud project: an Android client for the package and SHA-1 below, plus a Web application client whose ID you paste here. Enable the Drive API and add your account as a test user. Nothing is sent anywhere but Google.</string>
-    <string name="google_client_id_package">Package name</string>
-    <string name="google_client_id_sha1">Signing SHA-1</string>
-    <string name="google_client_id_copy">Copy</string>
-    <string name="google_client_id_field">Web client ID</string>
-    <string name="google_client_id_placeholder">1234567890-abc123.apps.googleusercontent.com</string>
-    <string name="google_client_id_invalid">That is not a Web application client ID</string>
-    <string name="google_client_id_save">Save</string>
-    <string name="google_client_id_reset">Reset</string>
-    <string name="vm_drive_client_id_saved">Saved — sign in again with your own Google project</string>
-    <string name="vm_drive_client_id_reset">Back to the built-in Google project, account signed out</string>
     <string name="vm_invalid_url">Invalid URL format. Must be http:// or https://</string>
     <string name="vm_health_not_available">Could not connect to Health Connect. Please restart the app.</string>
     <string name="vm_health_not_installed">Health Connect is not installed. Please install Health Connect from Google Play.</string>
@@ -272,15 +236,13 @@
     <string name="appearance">Appearance</string>
     <string name="health_connect_access">Health Connect access</string>
 
-
-
     <string name="theme_label">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="language_label">Language</string>
     <string name="about">About</string>
-    <string name="app_description">Export Health Connect and SMS data to JSON, Google Drive and webhooks.</string>
+    <string name="app_description">Export Health Connect and SMS data to JSON and send it to your own server.</string>
     <string name="version_format">Version %1$s</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="checking_for_updates">Checking for updates…</string>

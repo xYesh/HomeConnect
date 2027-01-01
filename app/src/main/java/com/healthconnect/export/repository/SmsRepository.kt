@@ -18,7 +18,7 @@ import java.time.format.DateTimeFormatter
 /**
  * Reads the device's SMS messages for a date range and adds them to the daily
  * records as the `sms` section, so SMS leaves the phone through the same paths
- * as the health data (local file, Drive, webhook).
+ * as the health data (local file, webhook).
  */
 class SmsRepository(
     private val context: Context,

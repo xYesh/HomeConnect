@@ -40,7 +40,6 @@ class LocalExportRepositoryTest {
         ExportConfig(
             enabledTypes = setOf(HealthDataType.STEPS),
             frequency = ExportFrequency.DAILY,
-            autoSyncDrive = false,
             outputDirectory = "HealthConnectExport",
         )
 

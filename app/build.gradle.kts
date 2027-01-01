@@ -16,16 +16,10 @@ android {
         applicationId = "com.yesh.homeconnect"
         minSdk = 28
         targetSdk = 37
-        versionCode = 20
-        versionName = "1.16"
+        versionCode = 21
+        versionName = "1.17"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        buildConfigField(
-            "String",
-            "GOOGLE_CLIENT_ID",
-            "\"730530422387-dveo97h089iesh4etmj74q9dn8j221f1.apps.googleusercontent.com\"",
-        )
     }
 
     androidResources {
@@ -288,18 +282,6 @@ dependencies {
 
     // Health Connect
     implementation("androidx.health.connect:connect-client:1.1.0")
-
-    // Google Sign-In (Credential Manager) & Drive API
-    // Authentication uses Credential Manager (the legacy GoogleSignIn API was
-    // removed in play-services-auth 22.0.0); the Drive OAuth scope is authorized
-    // separately through AuthorizationClient, which still ships in 22.x.
-    implementation("androidx.credentials:credentials:1.6.0")
-    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
-    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
-    implementation("com.google.android.gms:play-services-auth:22.0.0")
-    implementation("com.google.http-client:google-http-client-gson:2.2.1")
-    implementation("com.google.api-client:google-api-client-android:2.9.4")
-    implementation("com.google.apis:google-api-services-drive:v3-rev20240123-2.0.0")
 
     // WorkManager for background tasks
     implementation("androidx.work:work-runtime-ktx:2.12.0")

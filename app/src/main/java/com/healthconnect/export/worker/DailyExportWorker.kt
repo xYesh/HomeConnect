@@ -6,7 +6,6 @@ import androidx.work.*
 import com.healthconnect.export.data.ExportConfig
 import com.healthconnect.export.data.ExportFrequency
 import com.healthconnect.export.data.HealthDataType
-import com.healthconnect.export.repository.GoogleDriveRepository
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.LocalExportRepository
 import com.healthconnect.export.repository.SmsRepository
@@ -26,7 +25,7 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
 /**
- * Background worker that exports yesterday's health data and optionally syncs to Drive
+ * Background worker that exports yesterday's health data and sends it to the webhook
  */
 class DailyExportWorker(
     context: Context,
@@ -120,7 +119,6 @@ class DailyExportWorker(
 
     private val healthRepo = HealthConnectRepository(applicationContext)
     private val localRepo = LocalExportRepository(applicationContext)
-    private val driveRepo = GoogleDriveRepository(applicationContext)
     private val webhookRepo = WebhookRepository(applicationContext)
     private val smsRepo = SmsRepository(applicationContext)
 
@@ -170,22 +168,6 @@ class DailyExportWorker(
                 // Save locally
                 val files = localRepo.saveRecords(records, config)
 
-                // Sync to Drive if enabled and signed in
-                if (config.autoSyncDrive && driveRepo.isSignedIn()) {
-                    val driveResults =
-                        files.map { file ->
-                            driveRepo.uploadFile(file, "HealthConnectExport/${file.name}")
-                        }
-                    if (driveResults.any { it == null }) {
-                        return@withContext DeliveryOutcome.failure(
-                            applicationContext,
-                            TRIGGER,
-                            "Drive upload failed",
-                            retry = true,
-                        )
-                    }
-                }
-
                 // Send to webhook if enabled
                 if (config.autoSendWebhook && config.webhookUrl.isNotBlank()) {
                     when (val result = webhookRepo.sendRecords(config.webhookUrl, recordsWithData, config.webhookAuthToken)) {
@@ -226,7 +208,6 @@ class DailyExportWorker(
             } ?: ExportConfig(
                 enabledTypes = HealthDataType.entries.toSet(),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = true,
             )
         // The SMS switch is likewise read at run time: a job enqueued before the
         // switch was turned on must still export SMS (and vice versa).

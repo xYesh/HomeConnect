@@ -8,16 +8,6 @@
     <string name="theme_switch_light">Светлая тема</string>
     <string name="theme_switch_dark">Тёмная тема</string>
 
-    <!-- Drive Status -->
-    <string name="drive_not_connected">Google Drive не подключён</string>
-    <string name="drive_connected">Google Drive подключён</string>
-    <string name="drive_syncing">Синхронизация…</string>
-    <string name="drive_synced">Синхронизировано: %d файлов</string>
-    <string name="drive_error">Ошибка: %s</string>
-    <string name="sign_in">Войти в Google</string>
-    <string name="sync_now">Синхр.</string>
-    <string name="sign_out">Выйти</string>
-
     <!-- Scheduled Export -->
     <string name="scheduled_export">Запланированный экспорт</string>
     <string name="enable_schedule">Включить расписание</string>
@@ -91,9 +81,6 @@
     <string name="days_30">30 дней</string>
     <string name="from_label">С</string>
     <string name="to_label">По</string>
-
-    <!-- Auto-sync -->
-    <string name="auto_sync_drive">Автосинхронизация с Google Drive</string>
 
     <!-- Export Button -->
     <string name="export_data_types">Экспорт %d типов данных</string>
@@ -182,29 +169,6 @@
     <string name="vm_webhook_error">Webhook: ошибка %1$d — %2$s</string>
     <string name="vm_permissions_granted">Разрешения получены. Начинаю экспорт…</string>
     <string name="vm_permissions_missing">Разрешения Health Connect не предоставлены для: %s. Экспорт невозможен. Откройте приложение Health Connect и разрешите доступ к этим типам данных.</string>
-    <string name="vm_drive_connected">Google аккаунт подключён: %s</string>
-    <string name="vm_drive_signin_failed">Не удалось войти в Google</string>
-    <string name="vm_drive_access_required">Для синхронизации нужен доступ к Google Диску</string>
-    <string name="vm_drive_access_denied">Доступ к Google Диску не предоставлен</string>
-    <string name="vm_drive_signed_out">Google аккаунт отключён</string>
-    <string name="vm_drive_not_connected">Google Drive не подключён</string>
-    <string name="vm_drive_synced">Синхронизировано с Drive: %d файлов</string>
-    <string name="google_client_id_title">Проект Google Cloud</string>
-    <string name="google_client_id_configure">Свой проект</string>
-    <string name="google_client_id_hide">Скрыть</string>
-    <string name="google_client_id_status_default">Используется встроенный проект (в релизном APK вход в Drive недоступен).</string>
-    <string name="google_client_id_status_custom">Используется ваш проект Google Cloud.</string>
-    <string name="google_client_id_help">Создайте OAuth-клиенты в своём проекте Google Cloud: Android-клиент для пакета и SHA-1 ниже, и клиент Web application — его ID вставьте сюда. Включите Drive API и добавьте свой аккаунт в тестовые пользователи. Данные уходят только в Google.</string>
-    <string name="google_client_id_package">Имя пакета</string>
-    <string name="google_client_id_sha1">SHA-1 подписи</string>
-    <string name="google_client_id_copy">Копировать</string>
-    <string name="google_client_id_field">ID веб-клиента</string>
-    <string name="google_client_id_placeholder">1234567890-abc123.apps.googleusercontent.com</string>
-    <string name="google_client_id_invalid">Это не client ID типа Web application</string>
-    <string name="google_client_id_save">Сохранить</string>
-    <string name="google_client_id_reset">Сбросить</string>
-    <string name="vm_drive_client_id_saved">Сохранено — войдите заново со своим проектом Google</string>
-    <string name="vm_drive_client_id_reset">Возврат к встроенному проекту Google, аккаунт отключён</string>
     <string name="vm_invalid_url">Неверный формат URL. Должен начинаться с http:// или https://</string>
     <string name="vm_health_not_available">Не удалось подключиться к Health Connect. Попробуйте перезапустить приложение.</string>
     <string name="vm_health_not_installed">Health Connect не установлен. Установите приложение Health Connect из Google Play.</string>
@@ -272,15 +236,13 @@
     <string name="appearance">Внешний вид</string>
     <string name="health_connect_access">Доступ к Health Connect</string>
 
-
-
     <string name="theme_label">Тема</string>
     <string name="theme_system">Системная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
     <string name="language_label">Язык</string>
     <string name="about">О приложении</string>
-    <string name="app_description">Экспорт данных Health Connect и SMS в JSON, Google Drive и webhook.</string>
+    <string name="app_description">Экспорт данных Health Connect и SMS в JSON на ваш собственный сервер.</string>
     <string name="version_format">Версия %1$s</string>
     <string name="check_for_updates">Проверить обновления</string>
     <string name="checking_for_updates">Проверка обновлений…</string>

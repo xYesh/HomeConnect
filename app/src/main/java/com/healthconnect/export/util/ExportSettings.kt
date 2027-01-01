@@ -24,7 +24,6 @@ object ExportSettings {
     const val KEY_WEBHOOK_TOKEN = "webhook_auth_token"
     const val KEY_AUTO_SEND_WEBHOOK = "auto_send_webhook"
     const val KEY_AUTO_SEND_WEBHOOK_EVERY_2_HOURS = "auto_send_webhook_every_2_hours"
-    const val KEY_AUTO_SYNC_DRIVE = "auto_sync_drive"
     const val KEY_SELECTED_TYPES = "selected_types"
     const val KEY_SOURCE_PACKAGE = "selected_source_package"
     const val KEY_EXPORT_FORMAT = "export_format"
@@ -40,7 +39,6 @@ object ExportSettings {
         return ExportConfig(
             enabledTypes = loadTypes(prefs),
             frequency = loadFrequency(context),
-            autoSyncDrive = prefs.getBoolean(KEY_AUTO_SYNC_DRIVE, true),
             webhookUrl = prefs.getString(KEY_WEBHOOK_URL, "") ?: "",
             webhookAuthToken = prefs.getString(KEY_WEBHOOK_TOKEN, "") ?: "",
             autoSendWebhook = prefs.getBoolean(KEY_AUTO_SEND_WEBHOOK, false),

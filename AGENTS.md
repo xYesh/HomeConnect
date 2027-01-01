@@ -18,11 +18,11 @@
 
 ## Overview
 
-**HomeConnect** — Android-приложение для экспорта данных Google Health Connect в JSON-формат с опциональной синхронизацией на Google Drive и отправкой на webhook. Полная локализация: английский и русский языки. UI организован в виде вкладок (Export / History / Integrations / Schedule / Settings); встроена проверка обновлений через GitHub Releases.
+**HomeConnect** — Android-приложение для экспорта данных Google Health Connect и SMS в JSON-формат с отправкой на webhook (свой сервер/homelab). Полная локализация: английский и русский языки. UI организован в виде вкладок (Export / History / Integrations / Schedule / Settings); встроена проверка обновлений через GitHub Releases.
 
 ### Core scenario
 
-User selects health data types and a date range, then exports to JSON files (one per day). Files can be auto-synced to Google Drive and/or sent to a webhook URL. Scheduled daily/weekly exports via WorkManager. The app restores a previously connected Google account at start (and authorizes the Drive scope lazily on the first sync), checks GitHub Releases for updates (with a badge in the app bar and a "What's new" dialog), and lets the user open any exported file from History. All UI strings use `stringResource()` and support EN/RU locale switching.
+User selects health data types and a date range, then exports to JSON files (one per day) and can send them to a webhook URL. Scheduled daily/weekly exports via WorkManager. The app checks GitHub Releases for updates (with a badge in the app bar and a "What's new" dialog), and lets the user open any exported file from History. All UI strings use `stringResource()` and support EN/RU locale switching.
 
 ---
 
@@ -34,8 +34,6 @@ User selects health data types and a date range, then exports to JSON files (one
 | UI | Jetpack Compose + Material3 (BOM 2026.12.00) |
 | Build | Gradle KTS + AGP 9.5.3 / Gradle 9.9.3 |
 | Health API | `androidx.health.connect:connect-client:1.1.0` |
-| Google Drive | `google-api-services-drive:v3-rev20240123-2.0.0`, `google-api-client-android:2.9.3`, `google-http-client-gson:2.2.0` |
-| Auth | `play-services-auth:22.0.0` (AuthorizationClient for the Drive scope) + `androidx.credentials:credentials(-play-services-auth):1.6.0` + `googleid:1.2.1` (Credential Manager sign-in) |
 | Background | WorkManager (`work-runtime-ktx:2.12.0`) |
 | Serialization | `kotlinx-serialization-json:1.13.0` |
 | Testing | JUnit 4.13.2 + Mockito 5.25.0 + mockito-kotlin 6.4.0 + Robolectric 4.18.1 |
@@ -54,14 +52,10 @@ MainActivity (ComponentActivity)
   └─ ExportScreen (Compose, bottom navigation tabs)
        └─ ExportViewModel (AndroidViewModel)
             ├─ ExportDataUseCase          — export workflow (Flow<ExportStep>)
-            ├─ DriveManager               — Google Drive sign-in/sync/sign-out
-            ├─ GoogleAuthProvider         — Credential Manager sign-in + Drive scope (AuthorizationClient)
-            ├─ DriveSessionStore          — persists the connected account (SharedPreferences)
             ├─ WebhookManager             — webhook URL/token/send/test
             ├─ ScheduleManager            — schedule/cancel periodic exports
             ├─ HealthConnectRepository    — read Health Connect API (batch via TypeHandler)
             ├─ LocalExportRepository      — save JSON/CSV to device
-            ├─ GoogleDriveRepository      — Google Drive API calls
             └─ WebhookRepository          — POST to webhook URL
        ├─ DailyExportWorker (WorkManager, daily/weekly)
        └─ Every2HoursWebhookWorker (WorkManager, every 2 hours)
@@ -70,23 +64,19 @@ MainActivity (ComponentActivity)
 ### Key architectural decisions
 
 - **TypeHandler pattern** (HealthConnectRepository): Each health data type is registered with a `TypeHandler` that knows its record class, time selector, extraction logic, and record updater. This enables data-type-agnostic batch processing — one API call per type for the entire period, grouped by day.
-- **Manager classes** (DriveManager, WebhookManager, ScheduleManager): Extracted from ExportViewModel to keep it focused on UI state orchestration. Each manager owns its state flow and persistence.
+- **Manager classes** (WebhookManager, ScheduleManager): Extracted from ExportViewModel to keep it focused on UI state orchestration. Each manager owns its state flow and persistence.
 - **Export format** (`ExportFormat` in ExportConfig): JSON or CSV; `CsvMapper` keeps header and row columns in sync from one definition. Saving a day removes the counterpart-format file.
 - **Detailed readings**: blood pressure, blood glucose, oxygen saturation, weight, body fat and heart rate carry the raw measurements next to the aggregate (`readings` / `samples` in `DataModels.kt`, filled by the `extract*` functions). Timestamps are ISO-8601 with the record's own offset, `source` is the data-origin package; the lists default to empty so older JSON parses, and only JSON gets them. `HealthConnectRepository.capReadings()` evenly subsamples any list above `MAX_READINGS_PER_DAY` (2000) so a one-sample-per-second device cannot produce a multi-megabyte day file or webhook body. Heart-rate samples are ordered by `Instant`, never by the formatted string — records from different apps carry different offsets.
 - **Retention**: `retentionDays` in settings — `cleanupOldExports()` runs at app start and after each export, deleting files older than the cutoff.
 - **Schedule time of day**: `scheduleHour` in ExportConfig; `DailyExportWorker.schedule()` sets an initial delay until the next occurrence of that hour; `ScheduleManager.rescheduleExport()` re-creates the work silently when the hour changes.
 - **File actions**: History rows share via `FileProvider` (`xml/file_paths.xml` mirrors `getExportDirectory()` paths) and delete with a confirmation dialog; `deleteExport()` removes both JSON and CSV variants of a day.
-- **Drive state flow**: `ExportViewModel` collects `driveManager.driveState` into `uiState.driveStatus`, so the connection status is correct immediately at launch (including after an async session restore).
-- **Runtime Cloud project**: `GoogleClientIdStore` keeps the OAuth *server* (Web application) client ID in SharedPreferences and `CredentialManagerAuthProvider` reads it on every call, so the released APK can sign in against the user's own Cloud project without a rebuild (`BuildConfig.GOOGLE_CLIENT_ID` is only the default). Switching the project signs the account out — tokens belong to the previous project. The Integrations card shows `AppSignature` (package + signing SHA-1) because those are exactly the values the user has to register as an Android OAuth client.
-- **Auth split (authentication vs authorization)**: `GoogleAuthProvider` wraps Credential Manager (`GetGoogleIdOption` + `GoogleIdTokenCredential`) for sign-in and AuthorizationClient (`Identity.getAuthorizationClient`) for the Drive scope — the legacy `GoogleSignIn`/`GoogleSignInClient` API was removed in `play-services-auth` 22.0.0. `DriveManager.signIn()` only authenticates; the Drive scope is requested lazily by `syncToDrive()`, which launches the consent `IntentSender` and resumes the pending upload on `onAuthorizationResult()`.
-- **Session restore**: `DriveSessionStore` (SharedPreferences) remembers the connected email, since Credential Manager has no synchronous "last account" query. `DriveManager.refreshDriveStatus()` treats a stored email as connected and silently reuses the cached/authorized token without showing consent UI; `signOut()` clears the stored session synchronously and clears the credential state, so no silent reconnection happens afterwards.
 - **Update check**: HEAD request to the GitHub `releases/latest` URL, version parsed from the redirect `Location` header; release notes fetched from the GitHub API (`releases/latest`) for the "What's new" dialog.
 - **Background Health Connect reads**: Android 14+ rejects every read from a background process unless the app holds `READ_HEALTH_DATA_IN_BACKGROUND`. The app declares and requests that permission (together with the per-type ones); promoting the worker to a foreground service (`ExportForegroundNotifier`) is only a best-effort extra, because Android 12+ forbids starting an FGS from the background and a WorkManager job is not an exemption.
 - **History reads**: `ExportDataUseCase` checks required types first. For ranges starting more than 30 days ago, `needsHistoryReadPermission` checks feature support and current access. Request history with missing type permissions or alone, once per ViewModel session. Declining history does not block authorized types. Refresh on resume and after permission results. The actual 30-day cutoff is relative to the first grant, not today.
 - **Retry policy of the workers**: `DeliveryOutcome` decides whether WorkManager retries — transient problems (network, 5xx, a `SecurityException` while the background permission is granted) retry, permanent ones (missing `READ_HEALTH_DATA_IN_BACKGROUND`, HTTP 4xx) end the run with `Result.success()` so the job is never terminated and the next period heals itself. No worker ever returns `Result.failure()`.
 - **Delivery diagnostics**: `DeliveryAlertNotifier` posts one deduplicated notification per outage and clears it on the next success; `DeliveryLog` only advances its resume point for days with real data (`DailyHealthRecord.hasAnyData()` filters the pre-seeded empty days of `readPeriodInBatch`).
 - **ExportDataUseCase**: Encapsulates the complete export workflow as a `Flow<ExportStep>`, making it testable and separable from ViewModel lifecycle.
-- **Separate UI components**: Each card (DriveStatus, Webhook, Schedule, DataType, DateRange, DataSource, ExportedFiles, ExportSummary) is in its own file under `ui/components/`.
+- **Separate UI components**: Each card (Webhook, Schedule, DataType, DateRange, DataSource, ExportedFiles, ExportSummary, SmS) is in its own file under `ui/components/`.
 
 ### Project structure
 
@@ -105,23 +95,17 @@ healthconnect-export/
 │       │   ├── repository/
 │       │   │   ├── HealthConnectRepository.kt  # TypeHandler-based batch reading
 │       │   │   ├── LocalExportRepository.kt    # JSON/CSV file I/O
-│       │   │   ├── GoogleDriveRepository.kt    # Drive API (upload/list/download/delete)
 │       │   │   └── WebhookRepository.kt        # POST with retry
 │       │   ├── util/
 │       │   │   ├── LocaleManager.kt
-│       │   │   ├── AppSignature.kt         # Package name + signing SHA-1 shown in the UI
 │       │   │   ├── BatteryOptimization.kt  # Doze-exemption state + request intent
 │       │   │   ├── DeliveryAlertNotifier.kt # Deduplicated notification for a broken delivery pipeline
 │       │   │   ├── DeliveryLog.kt          # Last attempt/success + 100-entry delivery ring buffer
 │       │   │   ├── ExportForegroundNotifier.kt # Best-effort FGS promotion while a worker reads
 │       │   │   └── ExportSettings.kt       # Export config read from SharedPreferences by the workers
 │       │   ├── auth/
-│       │   │   ├── GoogleAuthProvider.kt # Credential Manager sign-in + AuthorizationClient (Drive scope)
-│       │   │   ├── GoogleClientIdStore.kt # Custom OAuth client ID (own Cloud project) persistence
-│       │   │   └── DriveSessionStore.kt  # Remembers the connected Google account
 │       │   ├── viewmodel/
 │       │   │   ├── ExportViewModel.kt    # UI state orchestration
-│       │   │   ├── DriveManager.kt       # Drive sign-in/sync/sign-out
 │       │   │   ├── WebhookManager.kt     # Webhook send/test
 │       │   │   └── ScheduleManager.kt    # Schedule/cancel exports
 │       │   ├── ui/
@@ -134,10 +118,8 @@ healthconnect-export/
 │       │   │       ├── DataSourceCard.kt
 │       │   │       ├── DataTypeCard.kt
 │       │   │       ├── DateRangeCard.kt
-│       │   │       ├── DriveStatusCard.kt
 │       │   │       ├── ExportedFilesCard.kt
 │       │   │       ├── ExportSummaryCard.kt
-│       │   │       ├── GoogleClientIdCard.kt
 │       │   │       ├── JsonViewerDialog.kt
 │       │   │       ├── MaterialCard.kt
 │       │   │       ├── MaterialSection.kt
@@ -163,18 +145,15 @@ healthconnect-export/
 │           ├── testing/
 │           │   └── FakeSharedPreferences.kt    # In-memory SharedPreferences for unit tests
 │           ├── testutil/
-│           │   └── FakeGoogleAuthProvider.kt   # In-memory GoogleAuthProvider for tests
 │           ├── data/
 │           │   ├── CsvMapperTest.kt
 │           │   ├── DataModelsSerializationTest.kt
 │           │   └── HumanReadableMapperTest.kt
 │           ├── auth/
-│           │   └── GoogleClientIdStoreTest.kt
 │           ├── receiver/
 │           │   ├── DeliveryBootReceiverTest.kt
 │           │   └── WatchdogAlarmReceiverTest.kt
 │           ├── repository/
-│           │   ├── GoogleDriveRepositoryTest.kt
 │           │   ├── HealthConnectReadingsTest.kt
 │           │   ├── LocalExportRepositoryTest.kt
 │           │   └── WebhookRepositoryTest.kt
@@ -222,12 +201,10 @@ UI → ViewModel → ExportDataUseCase (Flow<ExportStep>)
                 → HealthConnectRepository (read records, batch mode via TypeHandler)
                 → SmsRepository (optional SMS, attached to each day's record as `sms`)
                 → LocalExportRepository (save JSON)
-                → DriveManager → GoogleDriveRepository (sync, optional)
                 → WebhookManager → WebhookRepository (POST, optional)
 
 Every2HoursWebhookWorker (every 2h)
   → HealthConnectRepository (read today)
-  → WebhookRepository (POST, no local save / no Drive)
 ```
 
 ### File format
@@ -262,25 +239,21 @@ Every2HoursWebhookWorker (every 2h)
 
 ## Unit tests
 
-**30 test files (476 tests on `main`):**
+**27 test files (415 tests on `main`):**
 
 | File | Tests | Scope |
 |---|---|---|
-| `ExportViewModelTest` | 63 | ViewModel states: export, webhook, Drive sign-in/session restore, signed-out flag, Drive scope consent, update check, export format, schedule hour, retention, file actions |
+| `ExportViewModelTest` | 47 | ViewModel states: export, webhook, update check, export format, schedule hour, retention, file actions |
 | `WebhookRepositoryTest` | 42 | sendRecords via local HTTP server (success/error/auth/special chars/JSON body) + URL validation + retryability of HTTP codes |
 | `DataModelsSerializationTest` | 45 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: ISO time with the record offset, ordering across zone offsets, 2000-per-day payload cap |
-| `GoogleClientIdStoreTest` | 11 | Custom OAuth client ID: bundled fallback, normalization, override lifecycle, validation |
-| `AppSignatureTest` | 5 | Signing SHA-1 from the package manager: formatting, missing package, missing signer |
 | `LocalExportRepositoryTest` | 31 | File operations: save (JSON/CSV), list, cleanup, delete both formats, filename format |
 | `HighlightJsonSyntaxTest` | 31 | JSON syntax highlighting: strings, numbers, booleans, null, nested objects, arrays, escaped quotes |
 | `JsonViewerDialogTest` | 2 | Lazy scrolling through 2,000 heart-rate samples and preserving long CSV rows for copying |
-| `DailyExportWorkerTest` | 32 | doWork() (success/no data/permission handling/4xx not retried/exceptions) + schedule() (daily/weekly/manual/cancel, schedule hour) |
+| `DailyExportWorkerTest` | 29 | doWork() (success/no data/permission handling/4xx not retried/exceptions) + schedule() (daily/weekly/manual/cancel, schedule hour) |
 | `HumanReadableMapperTest` | 26 | 8 mapper functions: bodyPosition, specimenSource, sleepStage, exerciseType (every official id), etc. |
 | `SmsRepositoryTest` | 9 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip, `hasAnyData()`, CSV count |
-| `GoogleDriveRepositoryTest` | 26 | Drive sync: upload, list, download, delete, token handling, special characters |
 | `Every2HoursWebhookWorkerTest` | 20 | doWork (happy path, blank URL, empty day not delivered, permission handling, exceptions) + schedule/cancel |
-| `ExportDataUseCaseTest` | 16 | Export workflow: permissions, health check, progress, webhook, Drive sync |
 | `CsvMapperTest` | 13 | CSV flattening: header/row sync, RFC 4180 escaping, double formatting, missing sections |
 | `LocaleManagerTest` | 12 | localeDisplayName all branches, saveLocale/getSavedLocale |
 | `DeliveryLogTest` | 13 | Last attempt/success persistence, ring buffer capping, delivered-date bookkeeping, full `clear()` |
@@ -481,7 +454,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 | Permission | Purpose |
 |---|---|
-| `INTERNET` | Drive sync + webhook |
 | `ACCESS_NETWORK_STATE` | Network check |
 | `FOREGROUND_SERVICE` | Scheduled work |
 | `RECEIVE_BOOT_COMPLETED` | Reschedule after reboot |
@@ -498,7 +470,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **UI**: Jetpack Compose + Material3
 - **Architecture**: MVVM with manual DI (no DI framework)
 - **State management**: `MutableStateFlow` + `update {}` pattern
-- **Managers**: DriveManager, WebhookManager, ScheduleManager — own their state flows and persistence, injected into ViewModel
+- **Managers**: WebhookManager, ScheduleManager — own their state flows and persistence, injected into ViewModel
 - **UseCase**: ExportDataUseCase — single `Flow<ExportStep>` workflow
 - **Serialization**: `kotlinx.serialization` with `@Serializable`, `@SerialName`
 - **Background**: WorkManager `CoroutineWorker`
@@ -522,46 +494,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **Watchdog**: `DeliveryWatchdog` arms an inexact Doze-allowed alarm (every 6h) that re-enqueues both periodic jobs and queues `CatchUpWebhookWorker`; `DeliveryBootReceiver` does the same after `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` / `QUICKBOOT_POWERON`
 - **Catch-up**: `CatchUpWebhookWorker` sends every day after `DeliveryLog.lastDataDate` (default window 7 days, capped at 30) and only runs when an automatic delivery path is enabled; the watchdog queues it when the last success is at least 6 h old or when nothing was ever delivered, and the periodic and catch-up workers never return `Result.failure()` — WorkManager terminates a failed job permanently
 - **Diagnostics**: `DeliveryLog` keeps the last attempt, the last success and a 100-entry ring buffer in SharedPreferences; the Schedule tab renders them plus the battery-optimization state
-
----
-
-## Google Drive setup
-
-### 1. Google Cloud Console
-
-1. Создайте **Android OAuth Client ID**:
-   - Тип: **Android**
-   - Package name: `com.healthconnect.export`
-   - SHA-1: Release `2A:BF:A4:CA:62:59:78:A2:5D:78:FD:74:2D:CB:CA:07:D2:37:42:72`
-2. Создайте **Web Application Client ID**:
-   - Тип: **Web application**
-   - Authorized redirect URIs: не нужны (используется для `setServerClientId`)
-3. Настройте **OAuth consent screen** (External / Testing)
-4. Включите **Google Drive API**
-5. Включите **Identity Toolkit API**
-
-### 2. Код
-
-```kotlin
-// GoogleAuthProvider.kt — аутентификация (Credential Manager)
-GetGoogleIdOption.Builder()
-    .setServerClientId(clientId())
-    .setFilterByAuthorizedAccounts(true)   // сначала аккаунты, уже использованные с приложением
-    .setAutoSelectEnabled(true)
-    .build()
-
-// GoogleAuthProvider.kt — авторизация Drive-скоупа (AuthorizationClient)
-AuthorizationRequest.builder()
-    .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_FILE)))
-    .build()
-```
-
-**Важно:**
-- В **Интеграции → Проект Google Cloud** укажите **Web Client ID** из того же проекта, что и Android-клиент. Для режима Testing добавьте свой аккаунт в Test users и разрешите `https://www.googleapis.com/auth/drive.file`.
-- `clientId()` читает сохранённый Web Client ID через `GoogleClientIdStore`; `BuildConfig.GOOGLE_CLIENT_ID` — только значение по умолчанию. При смене проекта нужно войти заново.
-- Android Client ID с SHA-1 остаётся в Google Cloud Console для верификации приложения
-- Scope `DRIVE_FILE` даёт доступ к файлам, созданным этим приложением
-- Диалог согласия (`ConsentRequired`) показывает Activity через `IntentSender` (`MainActivity`), а фоновая синхронизация без Activity использует уже выданный токен
 
 ---
 

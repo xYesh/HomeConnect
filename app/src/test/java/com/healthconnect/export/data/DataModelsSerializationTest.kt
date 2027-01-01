@@ -235,7 +235,6 @@ class DataModelsSerializationTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS, HealthDataType.HEART_RATE, HealthDataType.SLEEP),
                 frequency = ExportFrequency.WEEKLY,
-                autoSyncDrive = true,
                 webhookUrl = "https://example.com/hook",
                 webhookAuthToken = "secret-token",
                 autoSendWebhook = true,
@@ -248,7 +247,6 @@ class DataModelsSerializationTest {
 
         assertEquals(original.enabledTypes, restored.enabledTypes)
         assertEquals(original.frequency, restored.frequency)
-        assertEquals(original.autoSyncDrive, restored.autoSyncDrive)
         assertEquals(original.webhookUrl, restored.webhookUrl)
         assertEquals(original.webhookAuthToken, restored.webhookAuthToken)
         assertEquals(original.autoSendWebhook, restored.autoSendWebhook)
@@ -262,8 +260,7 @@ class DataModelsSerializationTest {
             """
             {
                 "enabledTypes": ["STEPS"],
-                "frequency": "DAILY",
-                "autoSyncDrive": false
+                "frequency": "DAILY"
             }
             """.trimIndent()
 
@@ -271,7 +268,6 @@ class DataModelsSerializationTest {
 
         assertEquals(setOf(HealthDataType.STEPS), config.enabledTypes)
         assertEquals(ExportFrequency.DAILY, config.frequency)
-        assertFalse(config.autoSyncDrive)
         assertEquals("", config.webhookUrl)
         assertEquals("", config.webhookAuthToken)
         assertFalse(config.autoSendWebhook)
@@ -288,7 +284,6 @@ class DataModelsSerializationTest {
             ExportConfig(
                 enabledTypes = types,
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = true,
                 exportFormat = ExportFormat.CSV,
                 scheduleHour = 7,
             )
@@ -315,7 +310,6 @@ class DataModelsSerializationTest {
             ExportConfig(
                 enabledTypes = HealthDataType.entries.toSet(),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = true,
             )
 
         val jsonString = json.encodeToString(config)
@@ -331,7 +325,6 @@ class DataModelsSerializationTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.MANUAL,
-                autoSyncDrive = false,
             )
 
         val jsonString = json.encodeToString(config)

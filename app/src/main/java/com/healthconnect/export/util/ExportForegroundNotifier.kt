@@ -33,7 +33,7 @@ object ExportForegroundNotifier {
      * `health` is deliberately NOT used: Android requires BODY_SENSORS /
      * ACTIVITY_RECOGNITION for that type, which only makes sense for apps reading
      * body sensors directly. This app reads Health Connect (a permission-gated
-     * provider), and the work it does is synchronising data to storage/Drive/webhook,
+     * provider), and the work it does is synchronising data to storage and the webhook,
      * so `dataSync` is both the accurate type and the one that needs no extra
      * runtime permission.
      */

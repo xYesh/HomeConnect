@@ -5,26 +5,25 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Version](https://img.shields.io/badge/version-1.16-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.17-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Russian](https://img.shields.io/badge/README-Russian-blue)](README.ru.md)
 
 > Coverage badge auto-updates on every push to `main` via CI.
 
-Android app for exporting Google Health Connect data **and SMS messages** to JSON format with optional Google Drive sync and webhook delivery. **Dual language support**: English and Russian.
+Android app for exporting Google Health Connect data **and SMS messages** as daily JSON files and POSTing them to a webhook URL you configure — your own server or homelab. **Dual language support**: English and Russian.
 
 HomeConnect is a fork of [kas-cor/healthconnect-export](https://github.com/xYesh/HomeConnect) that adds SMS export.
 
 ## Features ✨
 
 - **Daily export** — one day = one JSON file (`health_YYYY-MM-DD.json`)
-- **SMS export** — opt-in switch on the Export tab adds every SMS of the selected days to the same daily file (`sms`: sender, body, ISO time, type); it reaches Google Drive and the webhook together with the health data, and asks for the `READ_SMS` permission when switched on
+- **SMS export** — opt-in switch on the Export tab adds every SMS of the selected days to the same daily file (`sms`: sender, body, ISO time, type); it is delivered to the webhook together with the health data, and asks for the `READ_SMS` permission when switched on
 - **Local storage** — files saved on device (external files dir)
 - **Scheduled export** — daily or weekly via WorkManager
-- **Google Drive sync** — optional, auto-sync to Drive
 - **Webhook delivery** — POST JSON to a URL (with optional Bearer auth, retry on failure)
 - **Webhook test** — test connectivity with today's data directly from UI
-- **Every-2-hours webhook** — send current day's data to webhook every 2 hours (no Drive sync)
+- **Every-2-hours webhook** — send current day's data to webhook every 2 hours (no local save)
 - **Reliable background delivery** — Health Connect background-read permission (required on Android 14+), boot receiver, a Doze-proof watchdog alarm and an automatic catch-up of days missed while the app was idle (filled immediately when the app is opened, otherwise by the watchdog alarm), a delivery log in the Schedule tab and a notification when delivery breaks
 - **20 data types** — steps, heart rate, sleep, calories, exercise, nutrition, speed, and more
 - **Detailed readings** — blood pressure, blood glucose, oxygen saturation, weight, body fat and heart rate carry the individual measurements next to the daily aggregate (`readings` / `samples`, JSON only, capped at 2000 per type per day)
@@ -38,8 +37,6 @@ HomeConnect is a fork of [kas-cor/healthconnect-export](https://github.com/xYesh
 - **Language switching** — English / Russian via Settings tab, persists across sessions
 - **Tabbed navigation** — Export / History / Integrations / Schedule / Settings tabs
 - **Update check** — GitHub release check with notification dot in the app bar + "What's new" dialog
-- **Google Drive sign-in** — Credential Manager authentication, previous account restored at app start; the Drive scope is authorized lazily on first sync
-- **Own Google Cloud project** — the Integrations tab takes your own OAuth client ID at runtime (it shows the package name and the APK's signing SHA-1 to register), so Drive sign-in works without rebuilding the APK
 - **History management** — expandable "Show all files" list (any file opens), file count + total size header
 - **File actions** — share any exported file via the system share sheet, or delete it (with confirmation)
 - **Export format** — JSON or CSV (one row per day, RFC 4180 escaping)
@@ -52,14 +49,11 @@ HomeConnect is a fork of [kas-cor/healthconnect-export](https://github.com/xYesh
 ```
 MainActivity → ExportScreen (Compose) → ExportViewModel
   ├─ ExportDataUseCase         — export workflow as Flow<ExportStep>
-  ├─ DriveManager              — Google Drive sign-in/sync/sign-out
-  ├─ GoogleAuthProvider        — Credential Manager sign-in + Drive scope authorization
   ├─ WebhookManager            — webhook settings/send/test
   ├─ ScheduleManager           — schedule/cancel periodic exports
   ├─ HealthConnectRepository   — read Health Connect API (batch via TypeHandler)
   ├─ SmsRepository             — read SMS (`content://sms`) for the day and attach them to the record
   ├─ LocalExportRepository     — save/read/delete JSON files
-  ├─ GoogleDriveRepository     — Drive API calls (upload/list/delete)
   ├─ WebhookRepository         — POST with retry
   ├─ DailyExportWorker         — scheduled background export (daily/weekly)
   ├─ Every2HoursWebhookWorker  — periodic webhook-only export (every 2 hours)
@@ -81,7 +75,7 @@ Builds, installs, launches and tests the app.
 | `--install [apk]` | Install an APK on the device (the debug APK by default) |
 | `--pull` | Pull the exported JSON files (`health_*.json`) from the device |
 | `--test <url> [token]` | Send a test POST with demo Health Connect data to the webhook |
-| `--logs` | Show logcat filtered by the app (`ExportScreen`, `HealthConnect`, `DriveManager`, etc.) |
+| `--logs` | Show logcat filtered by the app (`ExportScreen`, `HealthConnect`, `WebhookRepo`, etc.) |
 | `--help` | Show help |
 
 ```bash
@@ -114,7 +108,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Testing 🧪
 
 ```bash
-# Run all unit tests (476 tests)
+# Run all unit tests (415 tests)
 ./gradlew testDebugUnitTest
 
 # Coverage report + gate check
@@ -122,25 +116,22 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Open: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Test suites (476 total):**
+**Test suites (415 total):**
 
 | File | Tests | Scope |
 |---|---|---|
-| `ExportViewModelTest` | 63 | ViewModel states: export, webhook, Drive sign-in/session restore, signed-out flag, Drive scope consent, custom Google client ID, update check, export format, schedule hour, retention, file actions |
+| `ExportViewModelTest` | 47 | ViewModel states: export, webhook, update check, export format, schedule hour, retention, file actions |
 | `WebhookRepositoryTest` | 42 | sendRecords via local HTTP server (success/error/auth/special chars/JSON body) + URL validation + retryability of HTTP codes |
 | `DataModelsSerializationTest` | 45 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
 | `SmsRepositoryTest` | 9 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip and `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: timestamp format/offset, ordering across zone offsets, 2000-per-day payload cap |
-| `GoogleClientIdStoreTest` | 11 | Custom OAuth client ID: bundled fallback, normalization, override lifecycle, validation |
-| `AppSignatureTest` | 5 | Signing SHA-1 shown in the UI: formatting, missing package, missing signer |
 | `LocalExportRepositoryTest` | 31 | File operations: save (JSON/CSV), list, cleanup, delete both formats, filename format |
 | `HighlightJsonSyntaxTest` | 31 | JSON syntax highlighting: strings, numbers, booleans, null, nested objects, arrays, escaped quotes |
 | `JsonViewerDialogTest` | 2 | Lazy rendering of 2,000 heart-rate samples and full copy text for long CSV rows |
-| `DailyExportWorkerTest` | 32 | doWork() (success/no data/permission handling/4xx not retried/exceptions) + schedule() (daily/weekly/manual/cancel, schedule hour) |
+| `DailyExportWorkerTest` | 29 | doWork() (success/no data/permission handling/4xx not retried/exceptions) + schedule() (daily/weekly/manual/cancel, schedule hour) |
 | `HumanReadableMapperTest` | 26 | 8 mapper functions: bodyPosition, specimenSource, sleepStage, exerciseType (every official id), etc. |
-| `GoogleDriveRepositoryTest` | 26 | Drive sync: upload, list, download, delete, token handling, special characters |
 | `Every2HoursWebhookWorkerTest` | 20 | doWork (happy path, blank URL, empty day not delivered, permission handling, exceptions) + schedule/cancel |
-| `ExportDataUseCaseTest` | 16 | Export workflow: permissions, health check, progress, webhook, Drive sync |
+| `ExportDataUseCaseTest` | 16 | Export workflow: permissions, health check, progress, webhook |
 | `CsvMapperTest` | 13 | CSV flattening: header/row sync, RFC 4180 escaping, double formatting, missing sections |
 | `LocaleManagerTest` | 12 | localeDisplayName all branches, saveLocale/getSavedLocale |
 | `DeliveryLogTest` | 13 | Last attempt/success persistence, ring buffer capping, delivered-date bookkeeping, full `clear()` |
@@ -221,26 +212,9 @@ git tag "${TAG:?Set TAG to a new version such as vX.Y}" && git push origin "refs
 
 [Workflow](.github/workflows/build-apk.yml)
 
-## Google Drive setup 🔐
-
-Google Drive is optional. For local exports or webhook delivery, skip this section.
-
-Open **Links → Sign in to Google** and choose your account. The first time you sync, approve access to files created by the app. If sync works, no Google Cloud setup is needed.
-
-### Use your own Google Cloud project (optional)
-
-If your account cannot use the bundled project or you prefer your own, you can switch projects without rebuilding the APK.
-
-1. Open **Links → Google Cloud project**. Copy the package name and signing SHA-1 shown for the installed APK.
-2. In the [Google Cloud console](https://console.cloud.google.com/), enable the Google Drive API. Configure the OAuth consent screen with the `drive.file` scope. If the app is in Testing, add your Google account under **Test users**.
-3. In that same project, create an **Android** OAuth client with the package name and SHA-1 from step 1, then a **Web application** OAuth client.
-4. In the app, select **Use my own**, paste the **Web client ID** (not the Android ID or a client secret) and tap **Save**. Sign in again and start a sync.
-
-**Reset** restores the bundled project. Switching projects signs you out.
-
 ## Webhook 📡
 
-After export, health data can be sent to any URL as a POST request.
+After export, the day's data (health + SMS) can be sent to any URL as a POST request — point it at your own server or homelab.
 
 ### Configuration
 
@@ -377,7 +351,7 @@ Every UI string:
 - Data type names (Steps, Heart Rate, Sleep, Calories, Distance, …)
 - Export and schedule UI
 - Status and error messages
-- Google Drive, Webhook
+- Webhook
 - JSON viewer, export summary
 - All system notifications (WorkManager)
 
@@ -423,7 +397,7 @@ Edit `app/src/main/res/values-de/strings.xml` — translate **all** values (`<st
 
 Important:
 - Preserve format placeholders (`%d`, `%s`, `%.1f`) — they are filled programmatically
-- Brand names (`HomeConnect`, `Google Drive`, `Health Connect`, `WorkManager`) can stay in English
+- Brand names (`HomeConnect`, `Health Connect`, `WorkManager`) can stay in English
 - Technical terms (`JSON`, `URL`, `Bearer`, `Webhook`) are typically left untranslated
 
 #### 3. Run the validator
@@ -475,7 +449,7 @@ Create a PR on GitHub with your translation files. After merging:
 
 | Permission | Purpose |
 |---|---|
-| `INTERNET` | Drive sync + webhook |
+| `INTERNET` | Webhook delivery |
 | `ACCESS_NETWORK_STATE` | Network check |
 | `FOREGROUND_SERVICE` | Scheduled work |
 | `RECEIVE_BOOT_COMPLETED` | Reschedule after reboot |
@@ -495,8 +469,6 @@ Create a PR on GitHub with your translation files. After merging:
 | UI | Jetpack Compose + Material3 (BOM 2026.12.00) |
 | Build | AGP 9.5.3 / Gradle 9.9.3 |
 | Health Connect | `connect-client:1.1.0` |
-| Google Drive | `google-api-services-drive:v3-rev20240123-2.0.0`, `google-api-client-android:2.9.3`, `google-http-client-gson:2.2.0` |
-| Auth | `play-services-auth:22.0.0`, `androidx.credentials:1.6.0`, `googleid:1.2.1` |
 | Background | WorkManager `work-runtime-ktx:2.12.0` |
 | Serialization | `kotlinx-serialization-json:1.13.0` |
 | minSdk / targetSdk / compileSdk | 28 / 37 / 37.1 |

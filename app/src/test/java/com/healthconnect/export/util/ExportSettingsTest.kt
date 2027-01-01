@@ -35,7 +35,6 @@ class ExportSettingsTest {
         assertEquals(HealthDataType.entries.toSet(), config.enabledTypes)
         assertEquals(ExportFrequency.DAILY, config.frequency)
         assertEquals(ExportFormat.JSON, config.exportFormat)
-        assertTrue(config.autoSyncDrive)
         assertEquals("", config.webhookUrl)
         assertEquals("", config.webhookAuthToken)
         assertFalse(config.autoSendWebhook)
@@ -53,7 +52,6 @@ class ExportSettingsTest {
             .putString(ExportSettings.KEY_WEBHOOK_TOKEN, "token")
             .putBoolean(ExportSettings.KEY_AUTO_SEND_WEBHOOK, true)
             .putBoolean(ExportSettings.KEY_AUTO_SEND_WEBHOOK_EVERY_2_HOURS, true)
-            .putBoolean(ExportSettings.KEY_AUTO_SYNC_DRIVE, false)
             .putStringSet(ExportSettings.KEY_SELECTED_TYPES, mutableSetOf("STEPS", "SLEEP"))
             .putString(ExportSettings.KEY_SOURCE_PACKAGE, "com.mi.health")
             .putString(ExportSettings.KEY_EXPORT_FORMAT, "CSV")
@@ -66,7 +64,6 @@ class ExportSettingsTest {
         assertEquals(setOf(HealthDataType.STEPS, HealthDataType.SLEEP), config.enabledTypes)
         assertEquals(ExportFrequency.WEEKLY, config.frequency)
         assertEquals(ExportFormat.CSV, config.exportFormat)
-        assertFalse(config.autoSyncDrive)
         assertEquals("https://example.com/hook", config.webhookUrl)
         assertEquals("token", config.webhookAuthToken)
         assertTrue(config.autoSendWebhook)
@@ -130,7 +127,6 @@ class ExportSettingsTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.DAILY,
-                autoSyncDrive = false,
             )
         assertFalse(ExportSettings.isAutoDeliveryEnabled(base))
         assertTrue(ExportSettings.isAutoDeliveryEnabled(base.copy(autoSendWebhook = true)))

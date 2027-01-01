@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.17] — 2026-01-01
+
+### Removed
+- Google Drive sync is gone: Drive sign-in, the Drive upload worker path, the Google Cloud project/client ID settings, the `auto_sync_drive` setting, the Drive dependencies (play-services-auth, credentials, google-api-client, google-api-services-drive, google-http-client-gson) and the related UI cards and strings. The webhook (Integrations tab: URL + optional Bearer token) is the only delivery path besides local files.
+
+---
+
 ## [1.16] — 2026-01-01
 
 ### Added

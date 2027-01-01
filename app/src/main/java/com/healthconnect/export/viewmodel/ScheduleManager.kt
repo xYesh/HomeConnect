@@ -44,7 +44,6 @@ class ScheduleManager(
         ExportConfig(
             enabledTypes = state.selectedTypes,
             frequency = state.frequency,
-            autoSyncDrive = state.autoSyncDrive,
             webhookUrl = state.webhookUrl,
             webhookAuthToken = state.webhookAuthToken,
             autoSendWebhook = state.autoSendWebhook,

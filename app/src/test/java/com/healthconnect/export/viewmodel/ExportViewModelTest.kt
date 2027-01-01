@@ -1,23 +1,16 @@
 package com.healthconnect.export.viewmodel
 
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.app.job.JobScheduler
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Resources
-import androidx.activity.result.ActivityResult
 import androidx.work.Configuration
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.healthconnect.export.R
-import com.healthconnect.export.auth.DriveAuthorization
-import com.healthconnect.export.auth.GoogleAccountInfo
-import com.healthconnect.export.auth.GoogleClientIdStore
-import com.healthconnect.export.testutil.FakeGoogleAuthProvider
 import com.healthconnect.export.usecase.ExportDataUseCase
 import com.healthconnect.export.usecase.ExportStep
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +27,6 @@ import org.junit.Before
 import org.junit.Assert.*
 import com.healthconnect.export.data.*
 import com.healthconnect.export.repository.*
-import com.healthconnect.export.testing.FakeSharedPreferences
 import org.junit.Test
 import org.mockito.kotlin.*
 import org.junit.runner.RunWith
@@ -58,12 +50,7 @@ class ExportViewModelTest {
     private lateinit var mockLocalRepo: LocalExportRepository
 
     @Mock
-    private lateinit var mockDriveRepo: GoogleDriveRepository
-
-    @Mock
     private lateinit var mockWebhookRepo: WebhookRepository
-
-    private val authProvider = FakeGoogleAuthProvider()
 
     private lateinit var mockApp: Application
     private lateinit var mockPrefs: SharedPreferences
@@ -99,10 +86,6 @@ class ExportViewModelTest {
         whenever(mockApp.applicationContext).thenReturn(mockApp)
         whenever(mockApp.filesDir).thenReturn(tempDir)
         whenever(mockApp.getSharedPreferences(any(), any())).thenReturn(mockPrefs)
-        // The Google client ID store keeps real state so switching projects can be
-        // asserted end to end (Mockito's prefs mock stores nothing).
-        whenever(mockApp.getSharedPreferences(eq(GoogleClientIdStore.PREFS_NAME), any()))
-            .thenReturn(FakeSharedPreferences())
         whenever(mockApp.getString(any())).thenReturn("test_string")
         whenever(mockApp.getString(any(), any())).thenReturn("test_string")
         whenever(mockApp.getString(any(), any(), any())).thenReturn("test_string")
@@ -140,19 +123,11 @@ class ExportViewModelTest {
         // Create ViewModel (init block runs here)
         viewModel = ExportViewModel(mockApp)
 
-        // Use test dispatcher for DriveManager's async operations
-        viewModel.driveManager.scope = CoroutineScope(testDispatcher)
-
         // Replace repositories with mocks via reflection
         setField(viewModel, "healthRepo", mockHealthRepo)
         setField(viewModel, "localRepo", mockLocalRepo)
-        setField(viewModel.driveManager, "driveRepo", mockDriveRepo)
-        setField(viewModel.driveManager, "authProvider", authProvider)
         setField(viewModel.webhookManager, "webhookRepo", mockWebhookRepo)
         setField(viewModel.webhookManager, "healthRepo", mockHealthRepo)
-
-        // Stub driveRepo.isSignedIn() to return false by default (prevents async Drive calls)
-        whenever(mockDriveRepo.isSignedIn()).thenReturn(false)
 
         // Replace exportUseCase with one that uses mocked repos and test dispatcher
         val useCase = ExportDataUseCase(mockHealthRepo, mockLocalRepo, testDispatcher)
@@ -160,9 +135,6 @@ class ExportViewModelTest {
 
         // Use testDispatcher for the ViewModel's export scope
         viewModel.exportScope = CoroutineScope(testDispatcher)
-
-        // Use testDispatcher for DriveManager's async operations
-        viewModel.driveManager.scope = CoroutineScope(testDispatcher)
 
         // Clear any messages set during init
         viewModel.clearMessage()
@@ -350,7 +322,7 @@ class ExportViewModelTest {
         }
 
     @Test
-    fun `exportNow successful export saves files and syncs to drive`() =
+    fun `exportNow successful export saves files`() =
         runTest(testDispatcher) {
             val record =
                 DailyHealthRecord(
@@ -365,13 +337,9 @@ class ExportViewModelTest {
             val file = File(tempDir, "health_2026-05-24.json")
 
             mockExportComplete(record, file)
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(true)
-            whenever(mockDriveRepo.syncFiles(any<List<File>>())).thenReturn(listOf("file_id"))
 
             // Set single-day range
             viewModel.setDateRange(LocalDate.of(2026, 5, 24), LocalDate.of(2026, 5, 24))
-            // Re-enable auto-sync for this test
-            viewModel.setAutoSyncDrive(true)
 
             viewModel.exportNow()
 
@@ -381,8 +349,6 @@ class ExportViewModelTest {
             assertFalse(state.isLoading)
             assertEquals(1, state.exportedFiles.size)
             assertNotNull(state.message)
-
-            verify(mockDriveRepo).syncFiles(any<List<File>>())
         }
 
     @Test
@@ -404,43 +370,6 @@ class ExportViewModelTest {
     }
 
     @Test
-    fun `exportNow successful export does not sync drive when autoSync disabled`() {
-        runTest {
-            val record =
-                DailyHealthRecord(
-                    date = "2026-05-24",
-                    metadata =
-                        ExportMetadata(
-                            appVersion = "1.0.0",
-                            exportTimestamp = "2026-05-24T12:00:00",
-                            timezone = "UTC",
-                        ),
-                )
-            val file = File(tempDir, "health_2026-05-24.json")
-
-            mockExportComplete(record, file)
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(false)
-
-            // Disable auto-sync
-            viewModel.setAutoSyncDrive(false)
-
-            // Set single-day range
-            viewModel.setDateRange(LocalDate.of(2026, 5, 24), LocalDate.of(2026, 5, 24))
-
-            viewModel.exportNow()
-
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            val state = viewModel.uiState.value
-            assertFalse(state.isLoading)
-            assertEquals(1, state.exportedFiles.size)
-            assertNotNull(state.message)
-
-            verify(mockDriveRepo, never()).syncFiles(any())
-        }
-    }
-
-    @Test
     fun `exportNow when webhook enabled sends data to webhook`() {
         runTest {
             val record =
@@ -457,7 +386,6 @@ class ExportViewModelTest {
             val file = File(tempDir, "health_2026-05-24.json")
 
             mockExportComplete(record, file)
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(false)
             // Stub webhookRepo to return success
             whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, ""))
@@ -712,230 +640,6 @@ class ExportViewModelTest {
 
         viewModel.setSourcePackage(null)
         assertNull(viewModel.uiState.value.selectedSourcePackage)
-    }
-
-    // =============================================
-    // signInToDrive() Tests (Credential Manager)
-    // =============================================
-
-    @Test
-    fun `signInToDrive connects the account and remembers the session`() {
-        runTest {
-            authProvider.signInAccount = GoogleAccountInfo("test@example.com")
-            viewModel.attachDriveActivity(mock<Activity>())
-
-            viewModel.signInToDrive()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            assertTrue(viewModel.uiState.value.driveStatus is DriveStatus.Connected)
-            verify(mockDriveRepo).saveSession("test@example.com")
-            assertEquals(1, authProvider.signInCalls)
-        }
-    }
-
-    @Test
-    fun `signInToDrive without an activity reports an error`() {
-        runTest {
-            // No Activity registered — Credential Manager cannot show its UI
-            authProvider.signInAccount = GoogleAccountInfo("test@example.com")
-
-            viewModel.signInToDrive()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            assertTrue(viewModel.uiState.value.driveStatus is DriveStatus.Error)
-            assertEquals(0, authProvider.signInCalls)
-        }
-    }
-
-    @Test
-    fun `signInToDrive cancelled sign-in sets drive error`() {
-        runTest {
-            authProvider.signInAccount = null
-            viewModel.attachDriveActivity(mock<Activity>())
-
-            viewModel.signInToDrive()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            assertTrue(viewModel.uiState.value.driveStatus is DriveStatus.Error)
-            verify(mockDriveRepo, never()).saveSession(any())
-        }
-    }
-
-    @Test
-    fun `signInToDrive does not request Drive access yet`() {
-        runTest {
-            authProvider.signInAccount = GoogleAccountInfo("test@example.com")
-            viewModel.attachDriveActivity(mock<Activity>())
-
-            viewModel.signInToDrive()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            // The Drive scope is authorized lazily, only when a sync needs it
-            assertEquals(0, authProvider.authorizeCalls)
-        }
-    }
-
-    @Test
-    fun `init does not start any interactive Google flow`() {
-        runTest {
-            assertEquals(0, authProvider.signInCalls)
-            assertEquals(0, authProvider.authorizeCalls)
-            assertTrue(viewModel.uiState.value.driveStatus is DriveStatus.NotConnected)
-        }
-    }
-
-    // =============================================
-    // Custom Google Cloud project (client ID) Tests
-    // =============================================
-
-    @Test
-    fun `init publishes the bundled client id`() {
-        assertEquals(GoogleClientIdStore.DEFAULT_CLIENT_ID, viewModel.uiState.value.googleClientId)
-        assertFalse(viewModel.uiState.value.hasCustomGoogleClientId)
-        assertFalse(viewModel.uiState.value.googleClientIdError)
-    }
-
-    @Test
-    fun `applyGoogleClientId switches the project and signs the old account out`() {
-        runTest {
-            viewModel.applyGoogleClientId("123456789012-abcdefghijklmnop.apps.googleusercontent.com")
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            val state = viewModel.uiState.value
-            assertTrue(state.hasCustomGoogleClientId)
-            assertFalse(state.googleClientIdError)
-            // Tokens of the previous project are useless, so the account is dropped.
-            assertTrue(state.driveStatus is DriveStatus.NotConnected)
-            verify(mockDriveRepo).clearSession()
-            assertEquals(1, authProvider.clearCredentialStateCalls)
-            assertEquals(
-                "123456789012-abcdefghijklmnop.apps.googleusercontent.com",
-                viewModel.driveManager.currentClientId(),
-            )
-        }
-    }
-
-    @Test
-    fun `applyGoogleClientId rejects a value that is not a web client id`() {
-        runTest {
-            viewModel.applyGoogleClientId("123456789012")
-
-            val state = viewModel.uiState.value
-            assertTrue(state.googleClientIdError)
-            assertFalse(state.hasCustomGoogleClientId)
-            verify(mockDriveRepo, never()).clearSession()
-            assertEquals(0, authProvider.clearCredentialStateCalls)
-        }
-    }
-
-    @Test
-    fun `applyGoogleClientId accepts a pasted client id with prefix and slash`() {
-        runTest {
-            viewModel.applyGoogleClientId(" https://123456789012-abcdefghijklmnop.apps.googleusercontent.com/ ")
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            assertFalse(viewModel.uiState.value.googleClientIdError)
-            assertEquals(
-                "123456789012-abcdefghijklmnop.apps.googleusercontent.com",
-                viewModel.uiState.value.googleClientId,
-            )
-        }
-    }
-
-    @Test
-    fun `resetGoogleClientId returns to the bundled project`() {
-        runTest {
-            viewModel.applyGoogleClientId("123456789012-abcdefghijklmnop.apps.googleusercontent.com")
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            viewModel.resetGoogleClientId()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            val state = viewModel.uiState.value
-            assertFalse(state.hasCustomGoogleClientId)
-            assertFalse(state.googleClientIdError)
-            assertEquals(GoogleClientIdStore.DEFAULT_CLIENT_ID, state.googleClientId)
-            assertTrue(state.driveStatus is DriveStatus.NotConnected)
-        }
-    }
-
-    // =============================================
-    // refreshDriveStatus() / session restore Tests
-    // =============================================
-
-    @Test
-    fun `refreshDriveStatus stays not connected without a session`() {
-        runTest {
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(false)
-
-            viewModel.refreshDriveStatus()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            val state = viewModel.uiState.value
-            assertTrue(state.driveStatus is DriveStatus.NotConnected)
-            // The silent restore must not surface any snackbar/message
-            assertNull(state.message)
-            // Nothing interactive is started without a stored session
-            assertEquals(0, authProvider.signInCalls)
-        }
-    }
-
-    @Test
-    fun `refreshDriveStatus restores a stored session without UI`() {
-        runTest {
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(true)
-            whenever(mockDriveRepo.accessToken()).thenReturn(null)
-
-            viewModel.refreshDriveStatus()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            val state = viewModel.uiState.value
-            assertTrue(state.driveStatus is DriveStatus.Connected)
-            assertNull(state.message)
-        }
-    }
-
-    @Test
-    fun `refreshDriveStatus lists Drive files when access is already granted`() {
-        runTest {
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(true)
-            whenever(mockDriveRepo.accessToken()).thenReturn("test-access-token")
-            whenever(mockDriveRepo.listDriveFiles()).thenReturn(listOf("a.json", "b.json"))
-
-            viewModel.refreshDriveStatus()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            val status = viewModel.uiState.value.driveStatus
-            assertTrue(status is DriveStatus.Synced)
-            assertEquals(2, (status as DriveStatus.Synced).filesCount)
-        }
-    }
-
-    @Test
-    fun `signOut clears the session and the credential state`() {
-        runTest {
-            viewModel.signOut()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            assertTrue(viewModel.uiState.value.driveStatus is DriveStatus.NotConnected)
-            verify(mockDriveRepo).clearSession()
-            assertEquals(1, authProvider.clearCredentialStateCalls)
-        }
-    }
-
-    @Test
-    fun `signOut does not reconnect on the next refresh`() {
-        runTest {
-            whenever(mockDriveRepo.isSignedIn()).thenReturn(false)
-
-            viewModel.signOut()
-            testDispatcher.scheduler.advanceUntilIdle()
-            viewModel.refreshDriveStatus()
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            assertTrue(viewModel.uiState.value.driveStatus is DriveStatus.NotConnected)
-            assertEquals(0, authProvider.signInCalls)
-        }
     }
 
     // =============================================

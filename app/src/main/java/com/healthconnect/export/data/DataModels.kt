@@ -370,7 +370,6 @@ enum class DateRangePreset(
 data class ExportConfig(
     val enabledTypes: Set<HealthDataType>,
     val frequency: ExportFrequency,
-    val autoSyncDrive: Boolean,
     val webhookUrl: String = "",
     val webhookAuthToken: String = "",
     val autoSendWebhook: Boolean = false,

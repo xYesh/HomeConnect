@@ -1,25 +1,20 @@
 package com.healthconnect.export.viewmodel
 
-import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.content.IntentSender
 import android.util.Log
-import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthconnect.export.BuildConfig
 import com.healthconnect.export.R
-import com.healthconnect.export.auth.GoogleClientIdStore
 import com.healthconnect.export.data.*
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.LocalExportRepository
 import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.usecase.ExportDataUseCase
 import com.healthconnect.export.usecase.ExportStep
-import com.healthconnect.export.util.AppSignature
 import com.healthconnect.export.util.BatteryOptimization
 import com.healthconnect.export.util.DeliveryLog
 import com.healthconnect.export.util.ExportSettings
@@ -45,7 +40,6 @@ data class ExportUiState(
     val isLoading: Boolean = false,
     val exportProgress: String = "",
     val exportedFiles: List<File> = emptyList(),
-    val driveStatus: DriveStatus = DriveStatus.NotConnected,
     val scheduleStatus: ScheduleStatus = ScheduleStatus.NotScheduled,
     val selectedTypes: Set<HealthDataType> = HealthDataType.entries.toSet(),
     val includeSms: Boolean = false,
@@ -53,7 +47,6 @@ data class ExportUiState(
     val startDate: LocalDate = LocalDate.now().minusDays(7),
     val endDate: LocalDate = LocalDate.now(),
     val frequency: ExportFrequency = ExportFrequency.DAILY,
-    val autoSyncDrive: Boolean = true,
     val webhookUrl: String = "",
     val webhookAuthToken: String = "",
     val autoSendWebhook: Boolean = false,
@@ -83,31 +76,7 @@ data class ExportUiState(
     val lastDeliveryAttemptResult: String? = null,
     val lastDeliverySuccessAt: Long? = null,
     val batteryOptimizationIgnored: Boolean = true,
-    /** OAuth client ID in effect (bundled project or the user's own). */
-    val googleClientId: String = "",
-    /** True when [googleClientId] comes from the user's own Cloud project. */
-    val hasCustomGoogleClientId: Boolean = false,
-    /** True when the last edit of the client ID field was rejected. */
-    val googleClientIdError: Boolean = false,
-    /** Package name and signing SHA-1 the OAuth client has to be registered with. */
-    val appSignatureSha1: String? = null,
 )
-
-sealed class DriveStatus {
-    object NotConnected : DriveStatus()
-
-    object Connected : DriveStatus()
-
-    object Syncing : DriveStatus()
-
-    data class Synced(
-        val filesCount: Int,
-    ) : DriveStatus()
-
-    data class Error(
-        val error: String,
-    ) : DriveStatus()
-}
 
 class ExportViewModel(
     application: Application,
@@ -128,7 +97,6 @@ class ExportViewModel(
     private val _uiState = MutableStateFlow(ExportUiState())
     val uiState = _uiState.asStateFlow()
 
-    val driveManager = DriveManager(getApplication())
     val webhookManager =
         WebhookManager(
             application = getApplication(),
@@ -165,7 +133,6 @@ class ExportViewModel(
         private const val KEY_WEBHOOK_TOKEN = "webhook_auth_token"
         private const val KEY_AUTO_SEND_WEBHOOK = "auto_send_webhook"
         private const val KEY_AUTO_SEND_WEBHOOK_EVERY_2_HOURS = "auto_send_webhook_every_2_hours"
-        private const val KEY_AUTO_SYNC_DRIVE = "auto_sync_drive"
         private const val KEY_LOCALE = "app_locale"
         private const val KEY_SOURCE_PACKAGE = "selected_source_package"
         private const val KEY_EXPORT_FORMAT = "export_format"
@@ -194,28 +161,11 @@ class ExportViewModel(
         loadRetentionDays()
         loadFrequency()
         loadIncludeSms()
-        loadGoogleClientId()
         refreshDeliveryStatus()
         // A stale delivery pipeline must not wait for the next watchdog alarm:
         // the user is here now, so fill the gap right away.
         DeliveryWatchdog.catchUpIfStale(getApplication(), "app_start")
         refreshBatteryOptimizationStatus()
-        driveManager.refreshDriveStatus()
-        // Keep uiState.driveStatus in sync with DriveManager: the status is
-        // updated asynchronously (e.g. after the session restore at startup or
-        // when the Drive file listing finishes), so it is collected here.
-        viewModelScope.launch {
-            driveManager.driveState.collect { driveState ->
-                _uiState.update {
-                    it.copy(
-                        driveStatus = driveState.status,
-                        // Drive outcomes (signed in, consent needed, synced) are
-                        // asynchronous, so surface their messages as they arrive.
-                        message = driveState.message ?: it.message,
-                    )
-                }
-            }
-        }
         refreshLocalFiles()
         // Apply the retention policy on start (if enabled) so old files are
         // cleaned up even if no export happens for a while.
@@ -441,112 +391,9 @@ class ExportViewModel(
         }
     }
 
-    private fun saveAutoSyncDrive(enabled: Boolean) {
-        getApplication<Application>()
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_AUTO_SYNC_DRIVE, enabled)
-            .apply()
-    }
-
     fun setDarkTheme(darkTheme: Boolean?) {
         _uiState.update { it.copy(isDarkTheme = darkTheme) }
         saveThemePreference(darkTheme)
-    }
-
-    /**
-     * Starts the Credential Manager sign-in flow (authentication only — the Drive
-     * scope is authorized lazily by the first sync).
-     */
-    fun signInToDrive() {
-        driveManager.signIn()
-    }
-
-    /**
-     * Publishes the Cloud project setting to the UI: the client ID in effect, the
-     * package/SHA-1 an OAuth client has to be registered with, and whether the
-     * bundled project is overridden.
-     */
-    private fun loadGoogleClientId() {
-        _uiState.update {
-            it.copy(
-                googleClientId = driveManager.currentClientId(),
-                hasCustomGoogleClientId = driveManager.customClientId() != null,
-                appSignatureSha1 = AppSignature.sha1(getApplication()),
-            )
-        }
-    }
-
-    /**
-     * Switches Google sign-in to the user's own Cloud project.
-     *
-     * [clientId] is the *Web application* client ID from their project; the account
-     * connected to the bundled project is signed out, because its tokens belong to
-     * another project.
-     */
-    fun applyGoogleClientId(clientId: String) {
-        if (!GoogleClientIdStore.isValid(clientId)) {
-            _uiState.update { it.copy(googleClientIdError = true) }
-            return
-        }
-        driveManager.setCustomClientId(clientId)
-        val driveState = driveManager.driveState.value
-        _uiState.update {
-            it.copy(
-                googleClientId = driveManager.currentClientId(),
-                hasCustomGoogleClientId = true,
-                googleClientIdError = false,
-                driveStatus = driveState.status,
-                message = driveState.message,
-            )
-        }
-    }
-
-    /** Drops the custom client ID and goes back to the bundled Cloud project. */
-    fun resetGoogleClientId() {
-        driveManager.resetCustomClientId()
-        val driveState = driveManager.driveState.value
-        _uiState.update {
-            it.copy(
-                googleClientId = driveManager.currentClientId(),
-                hasCustomGoogleClientId = false,
-                googleClientIdError = false,
-                driveStatus = driveState.status,
-                message = driveState.message,
-            )
-        }
-    }
-
-    /**
-     * Handles the result of the Google consent screen shown for the Drive scope,
-     * resuming a sync that was waiting for it.
-     */
-    fun onDriveAuthorizationResult(result: ActivityResult) {
-        driveManager.onAuthorizationResult(result)
-    }
-
-    /**
-     * Registers the Activity used by the interactive Google APIs (Credential
-     * Manager and the Drive consent screen).
-     */
-    fun attachDriveActivity(activity: Activity?) {
-        driveManager.attachActivity(activity)
-    }
-
-    /**
-     * Registers the launcher used to show the Drive consent screen from the
-     * Activity's `ActivityResultLauncher`.
-     */
-    fun setDriveAuthorizationLauncher(launcher: ((IntentSender) -> Unit)?) {
-        driveManager.authorizationLauncher = launcher
-    }
-
-    fun signOut() {
-        driveManager.signOut()
-        val driveState = driveManager.driveState.value
-        _uiState.update {
-            it.copy(driveStatus = driveState.status, message = driveState.message)
-        }
     }
 
     fun selectTypes(types: Set<HealthDataType>) {
@@ -566,11 +413,6 @@ class ExportViewModel(
 
     fun setFrequency(freq: ExportFrequency) {
         scheduleManager.setFrequency(freq)
-    }
-
-    fun setAutoSyncDrive(enabled: Boolean) {
-        _uiState.update { it.copy(autoSyncDrive = enabled) }
-        saveAutoSyncDrive(enabled)
     }
 
     // ── Export format ────────────────────────────────────────────────────────
@@ -762,7 +604,6 @@ class ExportViewModel(
         return ExportConfig(
             enabledTypes = s.selectedTypes,
             frequency = s.frequency,
-            autoSyncDrive = s.autoSyncDrive,
             webhookUrl = s.webhookUrl,
             webhookAuthToken = s.webhookAuthToken,
             autoSendWebhook = s.autoSendWebhook,
@@ -931,10 +772,6 @@ class ExportViewModel(
                                     refreshLocalFiles()
                                     // Apply the retention policy after a successful export
                                     applyRetentionCleanup()
-                                    // Post-export: auto-sync to Drive
-                                    if (state.autoSyncDrive && driveManager.driveRepo.isSignedIn()) {
-                                        syncToDrive(step.files)
-                                    }
                                     // Post-export: send to webhook
                                     if (state.autoSendWebhook && state.webhookUrl.isNotBlank()) {
                                         webhookManager.sendToWebhook(state.webhookUrl, state.webhookAuthToken, step.records)
@@ -1025,27 +862,6 @@ class ExportViewModel(
                     )
                 }
             }
-        }
-    }
-
-    fun syncToDrive(files: List<File> = _uiState.value.exportedFiles) {
-        driveManager.syncToDrive(files)
-        val driveState = driveManager.driveState.value
-        _uiState.update {
-            it.copy(
-                driveStatus = driveState.status,
-                // Only overwrite message if Drive has one to show;
-                // preserves messages set by the caller (e.g. export complete)
-                message = driveState.message ?: it.message,
-            )
-        }
-    }
-
-    fun refreshDriveStatus() {
-        driveManager.refreshDriveStatus()
-        val driveState = driveManager.driveState.value
-        _uiState.update {
-            it.copy(driveStatus = driveState.status)
         }
     }
 

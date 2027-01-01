@@ -5,26 +5,25 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.16-blue)](CHANGELOG.md)
+[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.17-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Английский](https://img.shields.io/badge/README-English-blue)](README.md)
 
 > Бейдж покрытия автообновляется при каждом пуше в `main` через CI.
 
-Android-приложение для экспорта данных Google Health Connect **и SMS-сообщений** в JSON с опциональной синхронизацией на Google Drive и отправкой на webhook. **Два языка**: английский и русский.
+Android-приложение для экспорта данных Google Health Connect **и SMS-сообщений** в ежедневные JSON-файлы и отправки их на webhook, который вы настроите сами, — свой сервер или homelab. **Два языка**: английский и русский.
 
 HomeConnect — форк [kas-cor/healthconnect-export](https://github.com/xYesh/HomeConnect) с добавленным экспортом SMS.
 
 ## Возможности ✨
 
 - **Ежедневный экспорт** — один день = один JSON-файл (`health_YYYY-MM-DD.json`)
-- **Экспорт SMS** — переключатель на вкладке «Экспорт» добавляет все SMS выбранных дней в тот же файл (`sms`: отправитель, текст, время в ISO, тип); они уходят в Google Drive и на webhook вместе с данными здоровья. При включении запрашивается разрешение `READ_SMS`
+- **Экспорт SMS** — переключатель на вкладке «Экспорт» добавляет все SMS выбранных дней в тот же файл (`sms`: отправитель, текст, время в ISO, тип); они уходят на webhook вместе с данными здоровья. При включении запрашивается разрешение `READ_SMS`
 - **Локальное хранение** — файлы сохраняются на устройстве (внешняя директория)
 - **Экспорт по расписанию** — ежедневно или еженедельно через WorkManager
-- **Google Drive синхронизация** — опционально, автосинхронизация на Drive
 - **Webhook доставка** — POST JSON по URL (с опциональным Bearer-токеном, повтор при ошибке)
 - **Тест вебхука** — проверка соединения с данными за сегодня прямо из UI
-- **Webhook каждые 2 часа** — отправка данных за сегодня на webhook каждые 2 часа (без Drive)
+- **Webhook каждые 2 часа** — отправка данных за сегодня на webhook каждые 2 часа (без локального сохранения)
 - **Надёжная фоновая выгрузка** — разрешение Health Connect на фоновое чтение (обязательно на Android 14+), ресивер загрузки, будильник-watchdog, работающий в Doze, автоматическая догоняющая выгрузка пропущенных дней (сразу при открытии приложения, иначе — по будильнику watchdog), журнал выгрузок во вкладке «Расписание» и уведомление, если доставка сломалась
 - **20 типов данных** — шаги, пульс, сон, калории, тренировки, питание, скорость и другие
 - **Детальные измерения** — давление, глюкоза, сатурация, вес, процент жира и пульс содержат отдельные замеры рядом с суточным агрегатом (`readings` / `samples`, только JSON, не более 2000 на тип в сутки)
@@ -38,8 +37,6 @@ HomeConnect — форк [kas-cor/healthconnect-export](https://github.com/xYesh
 - **Переключение языка** — английский / русский через вкладку «Настройки», сохраняется между сессиями
 - **Навигация по вкладкам** — Экспорт / История / Интеграции / Расписание / Настройки
 - **Проверка обновлений** — проверка релизов GitHub с точкой-уведомлением в шапке + диалог «Что нового»
-- **Вход в Google Drive** — аутентификация через Credential Manager, прошлый аккаунт восстанавливается при запуске; доступ к Drive (scope) запрашивается лениво при первой синхронизации
-- **Свой проект Google Cloud** — вкладка «Интеграции» принимает client ID вашего OAuth-клиента прямо в приложении (там же показаны имя пакета и SHA-1 подписи APK для регистрации), поэтому вход в Drive работает без пересборки APK
 - **Управление историей** — раскрывающийся список «Показать все файлы» (открывается любой файл), счётчик файлов и общий размер в шапке
 - **Действия с файлами** — поделиться любым экспортированным файлом через системный share-меню или удалить (с подтверждением)
 - **Формат экспорта** — JSON или CSV (одна строка на день, экранирование RFC 4180)
@@ -52,14 +49,11 @@ HomeConnect — форк [kas-cor/healthconnect-export](https://github.com/xYesh
 ```
 MainActivity → ExportScreen (Compose) → ExportViewModel
   ├─ ExportDataUseCase         — рабочий процесс экспорта как Flow<ExportStep>
-  ├─ DriveManager              — вход/синхронизация/выход Google Drive
-  ├─ GoogleAuthProvider        — вход через Credential Manager + авторизация Drive-скоупа
   ├─ WebhookManager            — настройки вебхука/отправка/тест
   ├─ ScheduleManager           — создание/отмена периодического экспорта
   ├─ HealthConnectRepository   — чтение Health Connect API (пакетно через TypeHandler)
   ├─ SmsRepository             — чтение SMS (`content://sms`) за день и добавление их в запись
   ├─ LocalExportRepository     — сохранение/чтение/удаление JSON-файлов
-  ├─ GoogleDriveRepository     — Drive API (загрузка/список/удаление)
   ├─ WebhookRepository         — POST с повторной попыткой
   ├─ DailyExportWorker         — фоновый экспорт по расписанию (ежедневно/еженедельно)
   ├─ Every2HoursWebhookWorker  — периодическая webhook-отправка (каждые 2 часа)
@@ -81,7 +75,7 @@ MainActivity → ExportScreen (Compose) → ExportViewModel
 | `--install [apk]` | Установить APK на устройство (по умолч. debug APK) |
 | `--pull` | Вытянуть экспортированные JSON-файлы (`health_*.json`) с устройства |
 | `--test <url> [token]` | Отправить тестовый POST с демо-данными Health Connect на webhook |
-| `--logs` | Показать logcat, отфильтрованный по приложению (`ExportScreen`, `HealthConnect`, `DriveManager`, etc.) |
+| `--logs` | Показать logcat, отфильтрованный по приложению (`ExportScreen`, `HealthConnect`, `WebhookRepo`, etc.) |
 | `--help` | Показать справку |
 
 ```bash
@@ -114,7 +108,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Тестирование 🧪
 
 ```bash
-# Запустить все модульные тесты (476)
+# Запустить все модульные тесты (415)
 ./gradlew testDebugUnitTest
 
 # Отчёт покрытия + проверка порогов
@@ -122,25 +116,22 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Открыть: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Наборы тестов (всего 476):**
+**Наборы тестов (всего 415):**
 
 | Файл | Тестов | Что проверяет |
 |---|---|---|
-| `ExportViewModelTest` | 63 | Состояния ViewModel: экспорт, webhook, вход в Drive/восстановление сессии, флаг sign-out, согласие на Drive-скоуп, проверка обновлений, формат, час расписания, retention, действия с файлами |
+| `ExportViewModelTest` | 47 | Состояния ViewModel: экспорт, webhook, проверка обновлений, формат, час расписания, retention, действия с файлами |
 | `WebhookRepositoryTest` | 42 | sendRecords через локальный HTTP-сервер (успех/ошибка/авторизация/спецсимволы/JSON-тело) + валидация URL + retry-политика по HTTP-кодам |
 | `DataModelsSerializationTest` | 45 | Roundtrip-сериализация: DailyHealthRecord, ExportConfig (включая формат/час), enum-ы, SpeedData, sourceDisplayName, `hasAnyData()`, детальные измерения |
 | `SmsRepositoryTest` | 9 | Экспорт SMS: имена типов сообщений, ISO-время и разбиение по дням, `attach` выключен/нет разрешения, JSON-roundtrip секции `sms` и `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Детальные измерения: формат времени и смещение, порядок при разных зонах, лимит 2000 замеров в сутки |
-| `GoogleClientIdStoreTest` | 11 | Свой OAuth client ID: встроенный по умолчанию, нормализация, жизненный цикл переопределения, валидация |
-| `AppSignatureTest` | 5 | SHA-1 подписи в UI: форматирование, отсутствие пакета, отсутствие подписанта |
 | `LocalExportRepositoryTest` | 31 | Файловые операции: сохранение (JSON/CSV), список, очистка, удаление обоих форматов, формат имени |
 | `HighlightJsonSyntaxTest` | 31 | Подсветка синтаксиса JSON: строки, числа, boolean, null, вложенные объекты, массивы, экранированные кавычки |
 | `JsonViewerDialogTest` | 2 | Отрисовка по мере прокрутки 2 000 замеров пульса и сохранение длинных строк CSV при копировании |
-| `DailyExportWorkerTest` | 32 | doWork() (успех/нет данных/обработка разрешений/4xx без retry/исключения) + schedule() (daily/weekly/manual/cancel, час расписания) |
+| `DailyExportWorkerTest` | 29 | doWork() (успех/нет данных/обработка разрешений/4xx без retry/исключения) + schedule() (daily/weekly/manual/cancel, час расписания) |
 | `HumanReadableMapperTest` | 26 | 8 mapper-функций: bodyPosition, specimenSource, sleepStage, exerciseType (все официальные id) и др. |
-| `GoogleDriveRepositoryTest` | 26 | Синхронизация Drive: загрузка, список, скачивание, удаление, работа с токеном, спецсимволы |
 | `Every2HoursWebhookWorkerTest` | 20 | doWork (happy path, пустой URL, пустой день не отправляется, обработка разрешений, исключения) + schedule/cancel |
-| `ExportDataUseCaseTest` | 16 | Сценарий экспорта: разрешения, проверка Health Connect, прогресс, webhook, Drive |
+| `ExportDataUseCaseTest` | 16 | Сценарий экспорта: разрешения, проверка Health Connect, прогресс, webhook |
 | `CsvMapperTest` | 13 | CSV-уплощение: синхронизация заголовка/строки, экранирование RFC 4180, форматирование чисел, отсутствующие секции |
 | `LocaleManagerTest` | 12 | Все ветки localeDisplayName, saveLocale/getSavedLocale |
 | `DeliveryLogTest` | 13 | Сохранение последней попытки/успеха, ограничение ring-буфера, учёт доставленных дат, полная очистка `clear()` |
@@ -221,26 +212,9 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
 
 [Сценарий](.github/workflows/build-apk.yml)
 
-## Настройка Google Drive 🔐
-
-Для сохранения файлов на устройстве и отправки на вебхук Google Drive не нужен.
-
-Откройте **Связи → Войти в Google** и выберите аккаунт. При первой синхронизации разрешите доступ к файлам, созданным приложением. Если синхронизация работает, настраивать Google Cloud не нужно.
-
-### Свой проект Google Cloud (необязательно)
-
-Если вашему аккаунту недоступен встроенный проект или вы хотите использовать свой, переключите проект без пересборки APK.
-
-1. Откройте **Связи → Проект Google Cloud**. Скопируйте имя пакета и SHA-1 подписи установленного APK.
-2. В [консоли Google Cloud](https://console.cloud.google.com/) включите Google Drive API. Настройте экран согласия OAuth с разрешением `drive.file`. Если проект в режиме Testing, добавьте свой аккаунт в **Test users**.
-3. В том же проекте создайте OAuth-клиент типа **Android** с именем пакета и SHA-1 из первого шага, затем клиент типа **Web application**.
-4. В приложении нажмите **Свой проект**, вставьте **ID веб-клиента** (не Android ID и не секрет клиента) и нажмите **Сохранить**. Войдите заново и запустите синхронизацию.
-
-Кнопка **Сбросить** возвращает встроенный проект. При смене проекта приложение выходит из аккаунта.
-
 ## Webhook 📡
 
-После экспорта данные о здоровье можно отправить на любой URL через POST-запрос.
+После экспорта данные за день (здоровье + SMS) можно отправить на любой URL через POST-запрос — укажите свой сервер или homelab.
 
 ### Настройка
 
@@ -377,7 +351,7 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
 - Названия типов данных (Шаги, Пульс, Сон, Калории, Дистанция и т.д.)
 - Интерфейс экспорта и расписания
 - Сообщения об ошибках и статусе
-- Google Drive, Webhook (вебхук)
+- Webhook (вебхук)
 - JSON просмотрщик, сводка экспорта
 - Все системные уведомления (WorkManager)
 
@@ -423,7 +397,7 @@ cp app/src/main/res/values/strings.xml app/src/main/res/values-fr/strings.xml
 
 Важно:
 - Сохраняйте форматные плейсхолдеры (`%d`, `%s`, `%.1f`) — они подставляются программно
-- Брендовые названия (`HomeConnect`, `Google Drive`, `Health Connect`, `WorkManager`) можно оставить на английском
+- Брендовые названия (`HomeConnect`, `Health Connect`, `WorkManager`) можно оставить на английском
 - Технические термины (`JSON`, `URL`, `Bearer`, `Webhook`, `WebSocket`) обычно не переводят
 
 #### 3. Запустите валидатор
@@ -475,7 +449,7 @@ cp README.md README.fr.md
 
 | Разрешение | Назначение |
 |---|---|
-| `INTERNET` | Синхронизация Drive + webhook |
+| `INTERNET` | Отправка на webhook |
 | `ACCESS_NETWORK_STATE` | Проверка сети |
 | `FOREGROUND_SERVICE` | Фоновая работа |
 | `RECEIVE_BOOT_COMPLETED` | Перезапуск после перезагрузки |
@@ -494,8 +468,6 @@ cp README.md README.fr.md
 | UI | Jetpack Compose + Material3 (BOM 2026.12.00) |
 | Сборка | AGP 9.5.3 / Gradle 9.9.3 |
 | Health Connect | `connect-client:1.1.0` |
-| Google Drive | `google-api-services-drive:v3-rev20240123-2.0.0`, `google-api-client-android:2.9.3`, `google-http-client-gson:2.2.0` |
-| Авторизация | `play-services-auth:22.0.0`, `androidx.credentials:1.6.0`, `googleid:1.2.1` |
 | Фон | WorkManager `work-runtime-ktx:2.12.0` |
 | Сериализация | `kotlinx-serialization-json:1.13.0` |
 | minSdk / targetSdk / compileSdk | 28 / 37 / 37.1 |

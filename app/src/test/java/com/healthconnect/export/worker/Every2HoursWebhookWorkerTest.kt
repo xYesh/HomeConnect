@@ -147,7 +147,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS, HealthDataType.HEART_RATE),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     webhookAuthToken = "test-token-123",
                     autoSendWebhookEvery2Hours = true,
@@ -197,7 +196,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -221,7 +219,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "   ",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -282,7 +279,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -308,7 +304,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -335,7 +330,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -362,7 +356,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -384,7 +377,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -406,7 +398,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -436,7 +427,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -464,7 +454,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     webhookAuthToken = "", // no token
                     autoSendWebhookEvery2Hours = true,
@@ -491,7 +480,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = HealthDataType.entries.toSet(),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                 )
@@ -516,7 +504,6 @@ class Every2HoursWebhookWorkerTest {
                 ExportConfig(
                     enabledTypes = setOf(HealthDataType.STEPS),
                     frequency = ExportFrequency.MANUAL,
-                    autoSyncDrive = false,
                     webhookUrl = "https://hooks.example.com/data",
                     autoSendWebhookEvery2Hours = true,
                     selectedSourcePackage = "com.example.health",
@@ -545,7 +532,6 @@ class Every2HoursWebhookWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.MANUAL,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -565,7 +551,6 @@ class Every2HoursWebhookWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.MANUAL,
-                autoSyncDrive = false,
                 webhookUrl = "",
                 autoSendWebhookEvery2Hours = true,
             )
@@ -581,7 +566,6 @@ class Every2HoursWebhookWorkerTest {
             ExportConfig(
                 enabledTypes = setOf(HealthDataType.STEPS),
                 frequency = ExportFrequency.MANUAL,
-                autoSyncDrive = false,
                 webhookUrl = "https://hooks.example.com/data",
                 autoSendWebhookEvery2Hours = true,
             )

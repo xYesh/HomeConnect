@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Background worker that reads today's health data every 2 hours
- * and sends it to the configured webhook (without local save or Drive sync).
+ * and sends it to the configured webhook (without saving a local file).
  */
 class Every2HoursWebhookWorker(
     context: Context,
@@ -105,7 +105,7 @@ class Every2HoursWebhookWorker(
                     return@withContext Result.success()
                 }
 
-                // Send to webhook (no local save, no Drive sync)
+                // Send to webhook (no local save)
                 when (val result = webhookRepo.sendRecords(config.webhookUrl, records, config.webhookAuthToken)) {
                     is WebhookResult.Success ->
                         DeliveryOutcome.delivered(applicationContext, TRIGGER, records.map { it.date }, result.statusCode)
