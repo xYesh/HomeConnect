@@ -44,6 +44,8 @@ data class ExportUiState(
     val selectedTypes: Set<HealthDataType> = HealthDataType.entries.toSet(),
     val includeSms: Boolean = false,
     val smsOtpMode: SmsOtpMode = SmsOtpMode.FULL,
+    val smsRulesUrl: String = "",
+    val smsRulesUrlError: String? = null,
     val dateRangePreset: DateRangePreset = DateRangePreset.NONE,
     val startDate: LocalDate = LocalDate.now().minusDays(7),
     val endDate: LocalDate = LocalDate.now(),
@@ -141,6 +143,7 @@ class ExportViewModel(
         private const val KEY_RETENTION_DAYS = "retention_days"
         private const val KEY_INCLUDE_SMS = "include_sms"
         private const val KEY_SMS_OTP_MODE = "sms_otp_mode"
+        private const val KEY_SMS_RULES_URL = "sms_rules_url"
     }
 
     // Helper to get localized strings from resources
@@ -164,6 +167,7 @@ class ExportViewModel(
         loadFrequency()
         loadIncludeSms()
         loadSmsOtpMode()
+        loadSmsRulesUrl()
         refreshDeliveryStatus()
         // A stale delivery pipeline must not wait for the next watchdog alarm:
         // the user is here now, so fill the gap right away.
@@ -224,6 +228,31 @@ class ExportViewModel(
         val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_SMS_OTP_MODE, mode.name).apply()
         _uiState.update { it.copy(smsOtpMode = mode) }
+    }
+
+    private fun loadSmsRulesUrl() {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val url = prefs.getString(KEY_SMS_RULES_URL, "") ?: ""
+        _uiState.update { it.copy(smsRulesUrl = url, smsRulesUrlError = smsRulesUrlError(url)) }
+    }
+
+    /** Optional URL serving the OTP rule set; blank means the built-in rules. */
+    fun setSmsRulesUrl(url: String) {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_SMS_RULES_URL, url).apply()
+        _uiState.update { it.copy(smsRulesUrl = url, smsRulesUrlError = smsRulesUrlError(url)) }
+    }
+
+    private fun smsRulesUrlError(url: String): String? {
+        if (url.isBlank()) return null
+        val valid =
+            try {
+                val parsed = URL(url)
+                parsed.protocol in listOf("http", "https") && parsed.host.isNotBlank()
+            } catch (_: Exception) {
+                false
+            }
+        return if (valid) null else str(R.string.vm_invalid_url)
     }
 
     /**
@@ -630,6 +659,7 @@ class ExportViewModel(
             scheduleHour = s.scheduleHour,
             includeSms = s.includeSms,
             smsOtpMode = s.smsOtpMode,
+            smsRulesUrl = s.smsRulesUrl,
         )
     }
 

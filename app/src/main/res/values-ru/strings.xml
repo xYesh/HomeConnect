@@ -43,6 +43,9 @@
     <string name="sms_mask_otp">Маскировать OTP-коды</string>
     <string name="sms_exclude_otp">Исключать OTP-сообщения</string>
     <string name="sms_otp_hint">Определение OTP приблизительное: слово OTP/«код подтверждения» и код из 4–8 цифр. Маскирование заменяет цифры на ****, исключение убирает сообщение целиком.</string>
+    <string name="sms_rules_url_label">URL правил OTP (необязательно)</string>
+    <string name="sms_rules_url_placeholder" translatable="false">https://your-server/homeconnect/sms-rules.json</string>
+    <string name="sms_rules_url_help">Запрашивается перед каждым экспортом (GET, JSON); если поле пустое или запрос не удался, используются встроенные правила или последние успешно полученные.</string>
 
     <!-- Data Types -->
     <string name="data_types">Типы данных</string>

@@ -7,6 +7,7 @@ import com.healthconnect.export.data.ExportSummary
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.LocalExportRepository
 import com.healthconnect.export.repository.SmsRepository
+import com.healthconnect.export.repository.SmsRulesRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -115,6 +116,7 @@ class ExportDataUseCase(
                 // onPageProgress is invoked from IO dispatcher (inside readAllPages),
                 // so we collect events into a thread-safe list and emit after the call returns.
                 val readProgress = mutableListOf<ExportStep>()
+                val smsRules = SmsRulesRepository.rulesFor(context, config)
                 val records =
                     SmsRepository(context).attach(
                         healthRepo.readPeriodInBatch(
@@ -132,6 +134,7 @@ class ExportDataUseCase(
                         endDate,
                         config.includeSms,
                         config.smsOtpMode,
+                        smsRules,
                     )
                 // Emit collected page progress (copy outside synchronized to avoid emit inside critical section)
                 val progressSnapshot = synchronized(readProgress) { readProgress.toList() }

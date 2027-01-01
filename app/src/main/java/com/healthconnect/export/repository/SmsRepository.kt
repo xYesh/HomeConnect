@@ -9,6 +9,7 @@ import com.healthconnect.export.data.DailyHealthRecord
 import com.healthconnect.export.data.SmsData
 import com.healthconnect.export.data.SmsMessage
 import com.healthconnect.export.data.SmsOtpMode
+import com.healthconnect.export.data.SmsOtpRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -38,9 +39,10 @@ class SmsRepository(
         endDate: LocalDate,
         enabled: Boolean,
         otpMode: SmsOtpMode = SmsOtpMode.FULL,
+        rules: SmsOtpRules = SmsOtpRules.DEFAULT,
     ): List<DailyHealthRecord> {
         if (!enabled || !hasPermission()) return records
-        val byDay = readMessages(startDate, endDate, otpMode)
+        val byDay = readMessages(startDate, endDate, otpMode, rules)
         if (byDay.isEmpty()) return records
         return records.map { record ->
             val messages = byDay[LocalDate.parse(record.date)].orEmpty()
@@ -52,9 +54,11 @@ class SmsRepository(
         startDate: LocalDate,
         endDate: LocalDate,
         otpMode: SmsOtpMode = SmsOtpMode.FULL,
+        rules: SmsOtpRules = SmsOtpRules.DEFAULT,
     ): Map<LocalDate, List<SmsMessage>> =
         withContext(Dispatchers.IO) {
             val zone = ZoneId.systemDefault()
+            val matcher = SmsOtpMatcher(rules)
             val from = startDate.atStartOfDay(zone).toInstant().toEpochMilli()
             val to = endDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
             val byDay = mutableMapOf<LocalDate, MutableList<SmsMessage>>()
@@ -73,14 +77,15 @@ class SmsRepository(
                 val typeColumn = it.getColumnIndexOrThrow(Telephony.Sms.TYPE)
                 while (it.moveToNext()) {
                     val millis = it.getLong(dateColumn)
+                    val sender = it.getString(senderColumn) ?: ""
                     val body = it.getString(bodyColumn) ?: ""
-                    val otp = isOtp(body)
+                    val otp = otpMode != SmsOtpMode.FULL && matcher.isOtp(sender, body)
                     if (otp && otpMode == SmsOtpMode.EXCLUDE) continue
                     val message =
                         SmsMessage(
                             time = isoTime(millis, zone),
-                            sender = it.getString(senderColumn) ?: "",
-                            body = if (otp && otpMode == SmsOtpMode.MASK) maskOtp(body) else body,
+                            sender = sender,
+                            body = if (otp && otpMode == SmsOtpMode.MASK) matcher.mask(body) else body,
                             type = typeName(it.getInt(typeColumn)),
                         )
                     byDay.getOrPut(dayOf(millis, zone)) { mutableListOf() }.add(message)
@@ -99,30 +104,6 @@ class SmsRepository(
             millis: Long,
             zone: ZoneId,
         ): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
-
-        // OTP wording; `\b` keeps "hotpots"/"codeless" out, the dash/space classes accept
-        // "one-time password" and "one time password".
-        private val OTP_KEYWORD =
-            Regex(
-                "\\b(otp|one[- ]?time password|verification code|verify code|login code|sign[- ]?in code|security code|authentication code|passcode|2fa)\\b",
-                RegexOption.IGNORE_CASE,
-            )
-
-        // A code is a standalone 4-8 digit group: 6-digit bank codes, 4-digit PINs, 8-digit
-        // codes. "Rs 499" or "1,000" contain no such run.
-        private val OTP_CODE = Regex("\\b\\d{4,8}\\b")
-
-        // Every 4+ digit group is hidden once a message is classified as OTP, so a second
-        // copy of the code (or the card digits next to it) cannot slip through.
-        private val DIGIT_GROUP = Regex("\\d{4,}")
-
-        /**
-         * Heuristic: a known OTP wording plus a standalone code. Unusual wording
-         * ("use 8472 to confirm") is missed — that is why EXCLUDE is the safe mode.
-         */
-        internal fun isOtp(body: String): Boolean = OTP_KEYWORD.containsMatchIn(body) && OTP_CODE.containsMatchIn(body)
-
-        internal fun maskOtp(body: String): String = body.replace(DIGIT_GROUP, "****")
 
         internal fun typeName(type: Int): String =
             when (type) {

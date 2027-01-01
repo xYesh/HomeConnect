@@ -32,6 +32,7 @@ object ExportSettings {
     const val KEY_FREQUENCY = "export_frequency"
     const val KEY_INCLUDE_SMS = "include_sms"
     const val KEY_SMS_OTP_MODE = "sms_otp_mode"
+    const val KEY_SMS_RULES_URL = "sms_rules_url"
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -50,6 +51,7 @@ object ExportSettings {
             scheduleHour = prefs.getInt(KEY_SCHEDULE_HOUR, -1).takeIf { it in 0..23 },
             includeSms = prefs.getBoolean(KEY_INCLUDE_SMS, false),
             smsOtpMode = enumOf(prefs.getString(KEY_SMS_OTP_MODE, null), SmsOtpMode.entries, SmsOtpMode.FULL),
+            smsRulesUrl = prefs.getString(KEY_SMS_RULES_URL, "") ?: "",
         )
     }
 

@@ -150,6 +150,7 @@ class WebhookManager(
                 selectedSourcePackage = state.selectedSourcePackage,
                 includeSms = state.includeSms,
                 smsOtpMode = state.smsOtpMode,
+                smsRulesUrl = state.smsRulesUrl,
             )
         DailyExportWorker.scheduleEvery2HoursWebhook(application, config)
         if (enabled) {

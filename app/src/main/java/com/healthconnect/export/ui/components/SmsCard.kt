@@ -6,15 +6,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.healthconnect.export.R
 import com.healthconnect.export.data.SmsOtpMode
@@ -24,8 +27,11 @@ import com.healthconnect.export.data.SmsOtpMode
 fun SmsCard(
     includeSms: Boolean,
     otpMode: SmsOtpMode,
+    rulesUrl: String,
+    rulesUrlError: String?,
     onToggle: (Boolean) -> Unit,
     onOtpModeChange: (SmsOtpMode) -> Unit,
+    onRulesUrlChange: (String) -> Unit,
 ) {
     MaterialCard {
         Column {
@@ -65,6 +71,25 @@ fun SmsCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (includeSms && otpMode != SmsOtpMode.FULL) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = rulesUrl,
+                    onValueChange = onRulesUrlChange,
+                    label = { Text(stringResource(R.string.sms_rules_url_label)) },
+                    placeholder = { Text(stringResource(R.string.sms_rules_url_placeholder)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    isError = rulesUrlError != null,
+                    supportingText =
+                        if (rulesUrlError != null) {
+                            { Text(rulesUrlError, color = MaterialTheme.colorScheme.error) }
+                        } else {
+                            { Text(stringResource(R.string.sms_rules_url_help)) }
+                        },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+            }
         }
     }
 }

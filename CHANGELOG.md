@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.19] — 2026-01-01
+
+### Added
+- Server-provided OTP rules: an optional "OTP rules URL" field on the SMS card. Before each export that masks or excludes OTPs the app `GET`s a JSON rule set (`{version, detect[], mask[]}`), applies it, and caches the last good response; a failed fetch falls back to the cached set, then to the built-in rules. `detect` regexes run against `sender + "\n" + body`; `mask` regexes rewrite the body of OTP messages. Invalid/oversized patterns are skipped, an empty rule set is ignored. Defaults are the previous built-in heuristic.
+
+---
+
 ## [1.18] — 2026-01-01
 
 ### Added

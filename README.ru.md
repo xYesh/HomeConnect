@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.18-blue)](CHANGELOG.md)
+[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.19-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Английский](https://img.shields.io/badge/README-English-blue)](README.md)
 
@@ -108,7 +108,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Тестирование 🧪
 
 ```bash
-# Запустить все модульные тесты (419)
+# Запустить все модульные тесты (422)
 ./gradlew testDebugUnitTest
 
 # Отчёт покрытия + проверка порогов
@@ -116,14 +116,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Открыть: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Наборы тестов (всего 419):**
+**Наборы тестов (всего 422):**
 
 | Файл | Тестов | Что проверяет |
 |---|---|---|
 | `ExportViewModelTest` | 47 | Состояния ViewModel: экспорт, webhook, проверка обновлений, формат, час расписания, retention, действия с файлами |
 | `WebhookRepositoryTest` | 42 | sendRecords через локальный HTTP-сервер (успех/ошибка/авторизация/спецсимволы/JSON-тело) + валидация URL + retry-политика по HTTP-кодам |
 | `DataModelsSerializationTest` | 46 | Roundtrip-сериализация: DailyHealthRecord, ExportConfig (включая формат/час), enum-ы, SpeedData, sourceDisplayName, `hasAnyData()`, детальные измерения |
-| `SmsRepositoryTest` | 12 | Экспорт SMS: имена типов сообщений, ISO-время и разбиение по дням, `attach` выключен/нет разрешения, JSON-roundtrip секции `sms` и `hasAnyData()` |
+| `SmsRepositoryTest` | 15 | Экспорт SMS: имена типов сообщений, ISO-время и разбиение по дням, `attach` выключен/нет разрешения, JSON-roundtrip секции `sms` и `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Детальные измерения: формат времени и смещение, порядок при разных зонах, лимит 2000 замеров в сутки |
 | `LocalExportRepositoryTest` | 31 | Файловые операции: сохранение (JSON/CSV), список, очистка, удаление обоих форматов, формат имени |
 | `HighlightJsonSyntaxTest` | 31 | Подсветка синтаксиса JSON: строки, числа, boolean, null, вложенные объекты, массивы, экранированные кавычки |
@@ -321,6 +321,24 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
   - **Маскировать OTP-коды** — сообщение остаётся, все группы из 4+ цифр в тексте заменяются на `****` (скрыт и сам код, и его длина)
   - **Исключать OTP-сообщения** — OTP-сообщения не попадают в экспорт вовсе (единственный режим, гарантирующий, что текст OTP не покинет телефон)
   - определение OTP приблизительное: слово OTP / «одноразовый пароль» / «код подтверждения» / «код входа» / «код безопасности» / 2FA / passcode **и** отдельный код из 4–8 цифр. Сообщения без такой формулировки не определяются, режимы взаимоисключающие
+
+#### Правила OTP с вашего сервера (необязательно)
+
+Вместо встроенной эвристики приложение может брать набор правил с вашего URL (поле «URL правил OTP» в карточке SMS). Запрос `GET` выполняется перед каждым экспортом, когда включено маскирование или исключение (таймаут 10 с); при ошибке или пустом URL используются последние успешно полученные правила, иначе встроенные. Успешный ответ кэшируется в приложении.
+
+```json
+{
+  "version": 3,
+  "detect": ["(?i)^VM-HDFCBK\\b", "(?i)\\bcode\\b"],
+  "mask": ["\\d{4,6}"]
+}
+```
+
+- `detect` — регулярные выражения для `sender + "\n" + body`; сообщение считается OTP, если совпало любое
+- `mask` — регулярные выражения, совпадения которых заменяются на `****` в тексте OTP-сообщения (режим «Маскировать»)
+- `version` — ваша нумерация набора правил
+- если `detect`/`mask` не переданы — используется встроенный список; некорректные или слишком длинные шаблоны пропускаются (до 64 правил, 512 символов)
+- пустой набор (оба списка пусты) игнорируется, остаются прежние правила
 
 ## Расписание ⏰
 

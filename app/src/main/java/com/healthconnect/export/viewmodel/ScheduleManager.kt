@@ -53,6 +53,7 @@ class ScheduleManager(
             scheduleHour = state.scheduleHour,
             includeSms = state.includeSms,
             smsOtpMode = state.smsOtpMode,
+            smsRulesUrl = state.smsRulesUrl,
         )
 
     /**

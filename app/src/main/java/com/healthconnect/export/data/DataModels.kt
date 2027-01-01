@@ -311,6 +311,30 @@ enum class SmsOtpMode {
     EXCLUDE,
 }
 
+/**
+ * OTP detection/masking rules.
+ *
+ * `detect` regexes are tested against `sender + "\n" + body`; `mask` regexes
+ * replace their matches with `****` inside the body of a message classified as
+ * OTP. The defaults are the built-in heuristic (OTP wording plus a 4–8 digit
+ * code); a rule set served by the user's own server replaces them.
+ */
+@Serializable
+data class SmsOtpRules(
+    @SerialName("version") val version: Int = 0,
+    @SerialName("detect") val detect: List<String> = DEFAULT_DETECT,
+    @SerialName("mask") val mask: List<String> = DEFAULT_MASK,
+) {
+    companion object {
+        val DEFAULT_DETECT =
+            listOf(
+                "(?is)(?=.*\\b(otp|one[- ]?time password|verification code|verify code|login code|sign[- ]?in code|security code|authentication code|passcode|2fa)\\b)(?=.*\\b\\d{4,8}\\b).*",
+            )
+        val DEFAULT_MASK = listOf("\\d{4,}")
+        val DEFAULT = SmsOtpRules()
+    }
+}
+
 @Serializable
 data class SmsData(
     @SerialName("total_messages") val totalMessages: Int,
@@ -392,6 +416,8 @@ data class ExportConfig(
     /** Include the day's SMS messages (`sms` section) next to the health data. */
     val includeSms: Boolean = false,
     val smsOtpMode: SmsOtpMode = SmsOtpMode.FULL,
+    /** Optional URL serving an [SmsOtpRules] JSON; blank = built-in rules. */
+    val smsRulesUrl: String = "",
 )
 
 @Serializable

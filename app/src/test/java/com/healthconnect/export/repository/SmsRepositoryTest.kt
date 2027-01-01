@@ -8,6 +8,7 @@ import com.healthconnect.export.data.DailyHealthRecord
 import com.healthconnect.export.data.ExportMetadata
 import com.healthconnect.export.data.SmsData
 import com.healthconnect.export.data.SmsMessage
+import com.healthconnect.export.data.SmsOtpRules
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -116,7 +117,8 @@ class SmsRepositoryTest {
     }
 
     @Test
-    fun `isOtp recognises the common OTP wordings`() {
+    fun `built-in rules recognise the common OTP wordings`() {
+        val matcher = SmsOtpMatcher()
         val otps =
             listOf(
                 "482913 is your OTP for txn of Rs 499.00 on HDFC Bank Card XX1234. Never share OTP with anyone.",
@@ -127,11 +129,12 @@ class SmsRepositoryTest {
                 "847293 is your 2FA code",
                 "Your security code is 123456",
             )
-        otps.forEach { assertTrue(it, SmsRepository.isOtp(it)) }
+        otps.forEach { assertTrue(it, matcher.isOtp("AD-SMS", it)) }
     }
 
     @Test
-    fun `isOtp ignores alerts and misses unusual wording`() {
+    fun `built-in rules ignore alerts and miss unusual wording`() {
+        val matcher = SmsOtpMatcher()
         val notOtps =
             listOf(
                 "Rs.499 debited from A/c ...1234 on 01-01-26. Avl Bal Rs 12,345.00",
@@ -140,16 +143,42 @@ class SmsRepositoryTest {
                 // Known limit: no OTP keyword in the body, so it is not detected.
                 "Use 8472 to confirm your login",
             )
-        notOtps.forEach { assertFalse(it, SmsRepository.isOtp(it)) }
+        notOtps.forEach { assertFalse(it, matcher.isOtp("AD-SMS", it)) }
     }
 
     @Test
-    fun `maskOtp hides every long digit group`() {
+    fun `mask hides every long digit group`() {
         val body = "482913 is your OTP for txn of Rs 499 on card XX1234. Ref 9001234567. Code 482913"
         assertEquals(
             "**** is your OTP for txn of Rs 499 on card XX****. Ref ****. Code ****",
-            SmsRepository.maskOtp(body),
+            SmsOtpMatcher().mask(body),
         )
+    }
+
+    @Test
+    fun `server rules replace the built-in heuristic`() {
+        // A server set can classify by sender and mask only the 6-digit code.
+        val rules = SmsOtpRules(version = 4, detect = listOf("(?i)^VM-HDFCBK\\b"), mask = listOf("\\d{6}"))
+        val matcher = SmsOtpMatcher(rules)
+        assertTrue(matcher.isOtp("VM-HDFCBK", "Rs.499 debited from A/c ...1234"))
+        assertFalse(matcher.isOtp("AD-SMS", "Your OTP is 482913"))
+        assertEquals("Your code **** is **** now", matcher.mask("Your code 123456 is 123456 now"))
+    }
+
+    @Test
+    fun `invalid rule patterns are skipped`() {
+        val rules = SmsOtpRules(detect = listOf("(", "(?i)\\botp\\b"), mask = listOf("[", "\\d{4,}"))
+        val matcher = SmsOtpMatcher(rules)
+        assertTrue(matcher.isOtp("", "Your OTP 123456"))
+        assertEquals("****", matcher.mask("123456"))
+    }
+
+    @Test
+    fun `rule set defaults fill the fields the server omits`() {
+        val rules = Json { ignoreUnknownKeys = true }.decodeFromString<SmsOtpRules>("""{"version": 4, "detect": ["(?i)\\bcode\\b"]}""")
+        assertEquals(4, rules.version)
+        assertEquals(listOf("(?i)\\bcode\\b"), rules.detect)
+        assertEquals(SmsOtpRules.DEFAULT_MASK, rules.mask)
     }
 
     @Test

@@ -43,6 +43,9 @@
     <string name="sms_mask_otp">Mask OTP codes</string>
     <string name="sms_exclude_otp">Exclude OTP messages</string>
     <string name="sms_otp_hint">OTP detection is best-effort: OTP/verification-code wording plus a 4–8 digit code. Masking replaces the digits with ****; excluding drops the message.</string>
+    <string name="sms_rules_url_label">OTP rules URL (optional)</string>
+    <string name="sms_rules_url_placeholder" translatable="false">https://your-server/homeconnect/sms-rules.json</string>
+    <string name="sms_rules_url_help">Fetched before each export (GET, JSON); built-in rules or the last good fetch are used when it is blank or fails.</string>
 
     <!-- Data Types -->
     <string name="data_types">Data Types</string>

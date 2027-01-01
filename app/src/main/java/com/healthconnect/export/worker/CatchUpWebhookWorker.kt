@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.SmsRepository
+import com.healthconnect.export.repository.SmsRulesRepository
 import com.healthconnect.export.repository.WebhookRepository
 import com.healthconnect.export.repository.WebhookResult
 import com.healthconnect.export.util.DeliveryLog
@@ -72,6 +73,7 @@ class CatchUpWebhookWorker(
                 // makes the read legal there.
                 ExportForegroundNotifier.promoteToForeground(this@CatchUpWebhookWorker)
 
+                val smsRules = SmsRulesRepository.rulesFor(applicationContext, config)
                 val records =
                     smsRepo
                         .attach(
@@ -85,6 +87,7 @@ class CatchUpWebhookWorker(
                             today,
                             config.includeSms,
                             config.smsOtpMode,
+                            smsRules,
                         ).filter { it.hasAnyData() }
 
                 if (records.isEmpty()) {

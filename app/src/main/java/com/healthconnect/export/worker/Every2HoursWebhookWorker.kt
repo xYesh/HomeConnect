@@ -5,6 +5,7 @@ import androidx.work.*
 import com.healthconnect.export.data.ExportConfig
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.SmsRepository
+import com.healthconnect.export.repository.SmsRulesRepository
 import com.healthconnect.export.repository.WebhookRepository
 import com.healthconnect.export.repository.WebhookResult
 import com.healthconnect.export.util.DeliveryLog
@@ -86,6 +87,7 @@ class Every2HoursWebhookWorker(
                 // the repository, so they are dropped here: an empty payload must not
                 // count as a delivered day.
                 val today = LocalDate.now()
+                val smsRules = SmsRulesRepository.rulesFor(applicationContext, config)
                 val records =
                     smsRepo
                         .attach(
@@ -99,6 +101,7 @@ class Every2HoursWebhookWorker(
                             today,
                             config.includeSms,
                             config.smsOtpMode,
+                            smsRules,
                         ).filter { it.hasAnyData() }
 
                 if (records.isEmpty()) {
@@ -139,7 +142,7 @@ class Every2HoursWebhookWorker(
             } ?: return ExportSettings.loadConfig(applicationContext)
 
         val persisted = ExportSettings.loadConfig(applicationContext)
-        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode)
+        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(
