@@ -157,7 +157,7 @@ class DailyExportWorkerTest {
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
             whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(files)
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull())).thenReturn(WebhookResult.Success(200, "ok"))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull())).thenReturn(WebhookResult.Success(200, "ok"))
 
             val worker = createWorker(config)
             val result = worker.doWork()
@@ -166,7 +166,7 @@ class DailyExportWorkerTest {
 
             verify(mockHealthRepo).readPeriodInBatch(any(), any(), eq(config.enabledTypes), anyOrNull(), anyOrNull())
             verify(mockLocalRepo).saveRecords(eq(records), eq(config))
-            verify(mockWebhookRepo).sendRecords(eq(config.webhookUrl), eq(records), eq(config.webhookAuthToken))
+            verify(mockWebhookRepo).sendRecords(eq(config.webhookUrl), eq(records), eq(config.webhookAuthToken), anyOrNull())
         }
     }
 
@@ -256,7 +256,9 @@ class DailyExportWorkerTest {
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
             whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(emptyList())
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull())).thenReturn(WebhookResult.Error(401, "unauthorized"))
+            whenever(
+                mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()),
+            ).thenReturn(WebhookResult.Error(401, "unauthorized"))
 
             val result = createWorker(config).doWork()
 
@@ -332,7 +334,7 @@ class DailyExportWorkerTest {
 
             assertEquals(ListenableWorker.Result.success(), result)
 
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -678,7 +680,7 @@ class DailyExportWorkerTest {
             val result = worker.doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -704,7 +706,7 @@ class DailyExportWorkerTest {
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
             whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(files)
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenThrow(RuntimeException("Webhook timeout"))
 
             val worker = createWorker(config)
@@ -712,7 +714,7 @@ class DailyExportWorkerTest {
 
             // Generic exception propagates to catch → retry
             assertEquals(ListenableWorker.Result.retry(), result)
-            verify(mockWebhookRepo).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -739,7 +741,7 @@ class DailyExportWorkerTest {
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
             whenever(mockLocalRepo.saveRecords(any(), any())).thenReturn(files)
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, "OK"))
 
             val worker = createWorker(config)
@@ -751,7 +753,7 @@ class DailyExportWorkerTest {
                 eq(config.webhookUrl),
                 eq(records),
                 eq(config.webhookAuthToken),
-            )
+            , anyOrNull())
         }
     }
 

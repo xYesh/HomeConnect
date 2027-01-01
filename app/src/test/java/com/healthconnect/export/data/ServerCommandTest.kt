@@ -19,11 +19,9 @@ class ServerCommandTest {
 
     @Test
     fun `server commands decode from the response shape`() {
-        val response =
-            json.decodeFromString<ServerCommandsResponse>(
-                """{"commands":[{"id":"c_abc","start":"2026-12-13","end":"2026-12-15","include_sms":true,"otp_mode":"MASK","reason":"gap"}]}""",
-            )
-        val cmd = response.commands.single()
+        val body =
+            """{"commands":[{"id":"c_abc","start":"2026-12-13","end":"2026-12-15","include_sms":true,"otp_mode":"MASK","reason":"gap"}]}"""
+        val cmd = json.decodeFromString<ServerCommandsResponse>(body).commands.single()
         assertEquals("c_abc", cmd.id)
         assertEquals("2026-12-13", cmd.start)
         assertEquals("2026-12-15", cmd.end)
@@ -34,11 +32,12 @@ class ServerCommandTest {
 
     @Test
     fun `server command optional fields default to null`() {
-        val response = json.decodeFromString<ServerCommandsResponse>("""{"commands":[{"id":"c_1","start":"2026-12-13","end":"2026-12-13"}]}""")
-        val cmd = response.commands.single()
+        val body = """{"commands":[{"id":"c_1","start":"2026-12-13","end":"2026-12-13"}]}"""
+        val cmd = json.decodeFromString<ServerCommandsResponse>(body).commands.single()
         assertNull(cmd.includeSms)
         assertNull(cmd.otpMode)
-        assertTrue(json.decodeFromString<ServerCommandsResponse>("{}").commands.isEmpty())
+        val empty = json.decodeFromString<ServerCommandsResponse>("{}")
+        assertTrue(empty.commands.isEmpty())
     }
 
     @Test

@@ -133,7 +133,7 @@ class CatchUpWebhookWorkerTest {
             val result = createWorker().doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
             verify(mockHealthRepo, never()).readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())
         }
     }
@@ -145,13 +145,13 @@ class CatchUpWebhookWorkerTest {
             seedResumePoint(today.minusDays(4))
             val records = listOf(record(today.minusDays(3)), record(today.minusDays(2)), record(today))
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(records)
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, "ok"))
 
             val result = createWorker("watchdog").doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            verify(mockWebhookRepo).sendRecords(eq("https://example.com/hook"), eq(records), anyOrNull())
+            verify(mockWebhookRepo).sendRecords(eq("https://example.com/hook"), eq(records), anyOrNull(), anyOrNull())
             // The resume point moves to the newest delivered day.
             assertEquals(today, DeliveryLog.lastDataDate(mockApp))
             assertNotNull(DeliveryLog.status(mockApp).lastSuccessAt)
@@ -169,7 +169,7 @@ class CatchUpWebhookWorkerTest {
 
             assertEquals(ListenableWorker.Result.success(), result)
             verify(mockHealthRepo, never()).readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
             assertTrue(DeliveryLog.status(mockApp).lastAttemptResult!!.startsWith("idle"))
         }
     }
@@ -180,7 +180,7 @@ class CatchUpWebhookWorkerTest {
             configureWebhook()
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(listOf(record(today)))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, ""))
 
             createWorker().doWork()
@@ -202,7 +202,7 @@ class CatchUpWebhookWorkerTest {
             seedResumePoint(today.minusDays(90))
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(listOf(record(today)))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, ""))
 
             createWorker().doWork()
@@ -229,7 +229,7 @@ class CatchUpWebhookWorkerTest {
             val result = createWorker().doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
             assertEquals(resumePoint, DeliveryLog.lastDataDate(mockApp))
         }
     }
@@ -240,7 +240,7 @@ class CatchUpWebhookWorkerTest {
             configureWebhook()
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(listOf(record(today)))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Error(503, "unavailable"))
 
             val result = createWorker().doWork()
@@ -281,7 +281,7 @@ class CatchUpWebhookWorkerTest {
             assertTrue(
                 DeliveryLog.status(mockApp).lastAttemptResult!!.contains("READ_HEALTH_DATA_IN_BACKGROUND"),
             )
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -291,7 +291,7 @@ class CatchUpWebhookWorkerTest {
             configureWebhook()
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(listOf(record(today)))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Error(404, "not found"))
 
             val result = createWorker().doWork()
@@ -313,7 +313,7 @@ class CatchUpWebhookWorkerTest {
             val result = createWorker().doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 

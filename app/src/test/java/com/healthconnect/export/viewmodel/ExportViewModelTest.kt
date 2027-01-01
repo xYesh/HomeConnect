@@ -387,7 +387,7 @@ class ExportViewModelTest {
 
             mockExportComplete(record, file)
             // Stub webhookRepo to return success
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, ""))
 
             // Enable webhook
@@ -410,7 +410,7 @@ class ExportViewModelTest {
                 eq("https://example.com/webhook"),
                 eq(records),
                 eq("test-token"),
-            )
+            , anyOrNull())
         }
     }
 
@@ -476,7 +476,7 @@ class ExportViewModelTest {
             assertNotNull(state.message)
 
             verify(mockHealthRepo).readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -501,7 +501,7 @@ class ExportViewModelTest {
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(records)
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, ""))
 
             viewModel.testWebhook()
@@ -517,7 +517,7 @@ class ExportViewModelTest {
                 eq("https://example.com/webhook"),
                 eq(records),
                 anyOrNull(),
-            )
+            , anyOrNull())
         }
     }
 
@@ -542,7 +542,7 @@ class ExportViewModelTest {
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(records)
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Error(500, "Internal Server Error"))
 
             viewModel.testWebhook()
@@ -558,7 +558,7 @@ class ExportViewModelTest {
                 eq("https://example.com/webhook"),
                 eq(records),
                 anyOrNull(),
-            )
+            , anyOrNull())
         }
     }
 

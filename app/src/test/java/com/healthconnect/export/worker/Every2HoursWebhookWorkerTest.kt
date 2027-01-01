@@ -166,7 +166,7 @@ class Every2HoursWebhookWorkerTest {
                     eq(config.webhookUrl),
                     any(),
                     eq(config.webhookAuthToken),
-                ),
+                , anyOrNull()),
             ).thenReturn(WebhookResult.Success(200, "OK"))
 
             val worker = createWorker(config)
@@ -185,7 +185,7 @@ class Every2HoursWebhookWorkerTest {
                 eq(config.webhookUrl),
                 eq(listOf(todayRecord)),
                 eq(config.webhookAuthToken),
-            )
+            , anyOrNull())
         }
     }
 
@@ -208,7 +208,7 @@ class Every2HoursWebhookWorkerTest {
             assertEquals(ListenableWorker.Result.success(), result)
 
             verify(mockHealthRepo, never()).readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -229,7 +229,7 @@ class Every2HoursWebhookWorkerTest {
             assertEquals(ListenableWorker.Result.success(), result)
 
             verify(mockHealthRepo, never()).readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -243,7 +243,7 @@ class Every2HoursWebhookWorkerTest {
             assertEquals(ListenableWorker.Result.success(), result)
 
             verify(mockHealthRepo, never()).readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -264,7 +264,7 @@ class Every2HoursWebhookWorkerTest {
             assertEquals(ListenableWorker.Result.success(), result)
 
             verify(mockHealthRepo, never()).readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -316,7 +316,7 @@ class Every2HoursWebhookWorkerTest {
             val result = worker.doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -345,7 +345,7 @@ class Every2HoursWebhookWorkerTest {
             val result = createWorker(config).doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull())
+            verify(mockWebhookRepo, never()).sendRecords(any(), any(), anyOrNull(), anyOrNull())
         }
     }
 
@@ -403,7 +403,7 @@ class Every2HoursWebhookWorkerTest {
                 )
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(listOf(todayRecord))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenThrow(RuntimeException("Webhook timeout"))
 
             val worker = createWorker(config)
@@ -412,7 +412,7 @@ class Every2HoursWebhookWorkerTest {
             assertEquals(ListenableWorker.Result.retry(), result)
 
             verify(mockHealthRepo).readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())
-            verify(mockWebhookRepo).sendRecords(eq(config.webhookUrl), eq(listOf(todayRecord)), anyOrNull())
+            verify(mockWebhookRepo).sendRecords(eq(config.webhookUrl), eq(listOf(todayRecord)), anyOrNull(), anyOrNull())
         }
     }
 
@@ -434,7 +434,7 @@ class Every2HoursWebhookWorkerTest {
             whenever(
                 mockHealthRepo.readPeriodInBatch(eq(LocalDate.now()), eq(LocalDate.now()), any(), anyOrNull(), anyOrNull()),
             ).thenReturn(listOf(todayRecord))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, "OK"))
 
             val worker = createWorker(config)
@@ -460,7 +460,7 @@ class Every2HoursWebhookWorkerTest {
                 )
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(listOf(todayRecord))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, "OK"))
 
             val worker = createWorker(config)
@@ -469,7 +469,7 @@ class Every2HoursWebhookWorkerTest {
             assertEquals(ListenableWorker.Result.success(), result)
 
             // auth token should be empty string
-            verify(mockWebhookRepo).sendRecords(any(), eq(listOf(todayRecord)), eq(""))
+            verify(mockWebhookRepo).sendRecords(any(), eq(listOf(todayRecord)), eq(""), anyOrNull())
         }
     }
 
@@ -485,7 +485,7 @@ class Every2HoursWebhookWorkerTest {
                 )
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(listOf(todayRecord))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, "OK"))
 
             val worker = createWorker(config)
@@ -510,7 +510,7 @@ class Every2HoursWebhookWorkerTest {
                 )
 
             whenever(mockHealthRepo.readPeriodInBatch(any(), any(), any(), anyOrNull(), anyOrNull())).thenReturn(listOf(todayRecord))
-            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull()))
+            whenever(mockWebhookRepo.sendRecords(any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(WebhookResult.Success(200, "OK"))
 
             val worker = createWorker(config)
