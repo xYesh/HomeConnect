@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.22] — 2027-01-01
+
+### Changed
+- New launcher icon: a circular anime girl badge with green headphones, antennae and a home/health emblem (source: `icon-source.png`). Adaptive icon added (`mipmap-anydpi-v26/ic_launcher.xml` + `ic_launcher_round.xml`, black background `@color/ic_launcher_background`, 108dp foreground with the badge at 70dp so the black ring stays flush with the launcher mask) plus refreshed legacy `ic_launcher.png` / `ic_launcher_round.png` mipmaps (48–192px). Regenerate with `python3 scripts/make_app_icons.py`.
+
+---
+
 ## [1.21] — 2027-01-01
 
 ### Added
