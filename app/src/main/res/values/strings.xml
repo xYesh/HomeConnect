@@ -217,7 +217,7 @@
     <string name="export_progress_saving">Saving %s…</string>
 
     <!-- Frequent webhook sync -->
-    <string name="every_2_hours_webhook">Sync today's data to the webhook periodically</string>
+    <string name="every_2_hours_webhook">Sync today\'s data to the webhook periodically</string>
     <string name="enter_url_first_every_2h">Enter a webhook URL first</string>
     <string name="every_2_hours_enabled">Frequent webhook sync enabled</string>
     <string name="every_2_hours_disabled">Frequent webhook sync disabled</string>
@@ -226,7 +226,7 @@
     <string name="frequent_interval_60">1 h</string>
     <string name="frequent_interval_120">2 h</string>
     <string name="frequent_interval_360">6 h</string>
-    <string name="frequent_interval_hint">Sync interval. Android's minimum for background work is 15 minutes; the system can stretch it while the phone is idle (Doze).</string>
+    <string name="frequent_interval_hint">Sync interval. Android\'s minimum for background work is 15 minutes; the system can stretch it while the phone is idle (Doze).</string>
 
     <!-- Webhook test -->
     <string name="webhook_test">Test Webhook</string>
