@@ -300,14 +300,14 @@ data class SmsMessage(
     @SerialName("type") val type: String,
 )
 
-/** What happens to one-time-password messages when SMS are exported. */
+/**
+ * What happens to one-time-password messages: `FULL` exports the body as-is,
+ * `MASK` turns the digit groups of an OTP body into `****`, `EXCLUDE` drops it.
+ */
 @Serializable
 enum class SmsOtpMode {
-    /** Export every message with its body unchanged. */
     FULL,
-    /** Keep OTP messages; the digit groups of the body become `****`. */
     MASK,
-    /** Leave OTP messages out of the export entirely. */
     EXCLUDE,
 }
 
