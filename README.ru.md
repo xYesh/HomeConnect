@@ -1,21 +1,24 @@
-# HealthConnect Export 📱
+# HomeConnect 📱
 
-[![CI](https://github.com/kas-cor/healthconnect-export/actions/workflows/build-apk.yml/badge.svg)](https://github.com/kas-cor/healthconnect-export/actions/workflows/build-apk.yml)
-[![Coverage](https://raw.githubusercontent.com/kas-cor/healthconnect-export/main/badges/coverage.svg)](https://github.com/kas-cor/healthconnect-export/actions/workflows/build-apk.yml)
-[![Branches](https://raw.githubusercontent.com/kas-cor/healthconnect-export/main/badges/branches.svg)](https://github.com/kas-cor/healthconnect-export/actions/workflows/build-apk.yml)
+[![CI](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml/badge.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
+[![Coverage](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/coverage.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
+[![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.14-blue)](CHANGELOG.md)
-[![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/kas-cor/healthconnect-export/releases)
+[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.16-blue)](CHANGELOG.md)
+[![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Английский](https://img.shields.io/badge/README-English-blue)](README.md)
 
 > Бейдж покрытия автообновляется при каждом пуше в `main` через CI.
 
-Android-приложение для экспорта данных Google Health Connect в JSON с опциональной синхронизацией на Google Drive и отправкой на webhook. **Два языка**: английский и русский.
+Android-приложение для экспорта данных Google Health Connect **и SMS-сообщений** в JSON с опциональной синхронизацией на Google Drive и отправкой на webhook. **Два языка**: английский и русский.
+
+HomeConnect — форк [kas-cor/healthconnect-export](https://github.com/xYesh/HomeConnect) с добавленным экспортом SMS.
 
 ## Возможности ✨
 
 - **Ежедневный экспорт** — один день = один JSON-файл (`health_YYYY-MM-DD.json`)
+- **Экспорт SMS** — переключатель на вкладке «Экспорт» добавляет все SMS выбранных дней в тот же файл (`sms`: отправитель, текст, время в ISO, тип); они уходят в Google Drive и на webhook вместе с данными здоровья. При включении запрашивается разрешение `READ_SMS`
 - **Локальное хранение** — файлы сохраняются на устройстве (внешняя директория)
 - **Экспорт по расписанию** — ежедневно или еженедельно через WorkManager
 - **Google Drive синхронизация** — опционально, автосинхронизация на Drive
@@ -54,6 +57,7 @@ MainActivity → ExportScreen (Compose) → ExportViewModel
   ├─ WebhookManager            — настройки вебхука/отправка/тест
   ├─ ScheduleManager           — создание/отмена периодического экспорта
   ├─ HealthConnectRepository   — чтение Health Connect API (пакетно через TypeHandler)
+  ├─ SmsRepository             — чтение SMS (`content://sms`) за день и добавление их в запись
   ├─ LocalExportRepository     — сохранение/чтение/удаление JSON-файлов
   ├─ GoogleDriveRepository     — Drive API (загрузка/список/удаление)
   ├─ WebhookRepository         — POST с повторной попыткой
@@ -110,7 +114,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Тестирование 🧪
 
 ```bash
-# Запустить все модульные тесты (467)
+# Запустить все модульные тесты (476)
 ./gradlew testDebugUnitTest
 
 # Отчёт покрытия + проверка порогов
@@ -118,13 +122,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Открыть: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Наборы тестов (всего 467):**
+**Наборы тестов (всего 476):**
 
 | Файл | Тестов | Что проверяет |
 |---|---|---|
 | `ExportViewModelTest` | 63 | Состояния ViewModel: экспорт, webhook, вход в Drive/восстановление сессии, флаг sign-out, согласие на Drive-скоуп, проверка обновлений, формат, час расписания, retention, действия с файлами |
 | `WebhookRepositoryTest` | 42 | sendRecords через локальный HTTP-сервер (успех/ошибка/авторизация/спецсимволы/JSON-тело) + валидация URL + retry-политика по HTTP-кодам |
 | `DataModelsSerializationTest` | 45 | Roundtrip-сериализация: DailyHealthRecord, ExportConfig (включая формат/час), enum-ы, SpeedData, sourceDisplayName, `hasAnyData()`, детальные измерения |
+| `SmsRepositoryTest` | 9 | Экспорт SMS: имена типов сообщений, ISO-время и разбиение по дням, `attach` выключен/нет разрешения, JSON-roundtrip секции `sms` и `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Детальные измерения: формат времени и смещение, порядок при разных зонах, лимит 2000 замеров в сутки |
 | `GoogleClientIdStoreTest` | 11 | Свой OAuth client ID: встроенный по умолчанию, нормализация, жизненный цикл переопределения, валидация |
 | `AppSignatureTest` | 5 | SHA-1 подписи в UI: форматирование, отсутствие пакета, отсутствие подписанта |
@@ -318,6 +323,27 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
 - если за сутки больше **2000** замеров одного типа (устройство, пишущее пульс раз в секунду), они равномерно прореживаются — `records_count` и агрегаты по-прежнему учитывают все записи
 - в CSV остаются только суточные итоги: детальные измерения есть только в JSON
 
+### Секция SMS
+
+Если экспорт SMS включён, запись за день содержит сообщения этого дня:
+
+```json
+{
+  "date": "2026-01-01",
+  "sms": {
+    "total_messages": 2,
+    "messages": [
+      { "time": "2026-01-01T09:15:22+05:30", "sender": "VM-HDFCBK", "body": "Rs.499 debited from A/c ...", "type": "inbox" },
+      { "time": "2026-01-01T09:20:03+05:30", "sender": "9898989898", "body": "reached home", "type": "sent" }
+    ]
+  }
+}
+```
+
+- `type` — `inbox`, `sent`, `draft`, `outbox`, `failed`, `queued` или `unknown`
+- секция отсутствует в дни без SMS, а также если переключатель выключен или нет разрешения
+- в CSV остаётся только суточный счётчик (`sms_total_messages`)
+
 ## Расписание ⏰
 
 - **Вручную**, **Ежедневно** (24ч) или **Еженедельно** (168ч)
@@ -336,7 +362,7 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
 
 - **Языки**: английский (по умолчанию), русский
 - **Переключение языка**: через вкладку «Настройки» → «Язык»
-- **Покрытие**: Все **238 строк** переведены в `values-ru/strings.xml`
+- **Покрытие**: Все **243 строк** переведены в `values-ru/strings.xml`
 - **Безопасность форматов**: все плейсхолдеры `%d`, `%s`, `%.1f` совпадают между языками
 - **Сохранение**: выбранный язык сохраняется в SharedPreferences
 
@@ -358,7 +384,7 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
 ### Технические детали
 
 - Файл перевода: `app/src/main/res/values-ru/strings.xml`
-- Все **238 строк** переведены — ни одной пропущенной английской строки
+- Все **243 строк** переведены — ни одной пропущенной английской строки
 - Форматные плейсхолдеры (`%d`, `%s`, `%.1f`) полностью совпадают с английской версией — никаких crash'ей при переключении языка
 - Выбор языка сохраняется в `SharedPreferences` и восстанавливается после перезапуска
 - На здоровье не влияет — JSON-данные экспортируются с английскими ключами независимо от языка интерфейса
@@ -397,7 +423,7 @@ cp app/src/main/res/values/strings.xml app/src/main/res/values-fr/strings.xml
 
 Важно:
 - Сохраняйте форматные плейсхолдеры (`%d`, `%s`, `%.1f`) — они подставляются программно
-- Брендовые названия (`HealthConnect Export`, `Google Drive`, `Health Connect`, `WorkManager`) можно оставить на английском
+- Брендовые названия (`HomeConnect`, `Google Drive`, `Health Connect`, `WorkManager`) можно оставить на английском
 - Технические термины (`JSON`, `URL`, `Bearer`, `Webhook`, `WebSocket`) обычно не переводят
 
 #### 3. Запустите валидатор

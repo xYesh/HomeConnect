@@ -1,7 +1,7 @@
 <resources>
     <!-- App -->
-    <string name="app_name">HealthConnect Export</string>
-    <string name="app_title">HealthConnect Export</string>
+    <string name="app_name">HomeConnect</string>
+    <string name="app_title">HomeConnect</string>
 
     <!-- Theme toggle -->
     <string name="theme_follow_system">Follow system</string>
@@ -43,6 +43,13 @@
     <string name="battery_optimization_restricted">Restricted — the system may delay background delivery</string>
     <string name="battery_optimization_button">Allow background work</string>
     <string name="battery_optimization_unavailable">Could not open battery optimization settings</string>
+
+    <!-- SMS export -->
+    <string name="sms_export">SMS messages</string>
+    <string name="sms_export_desc">Add every SMS of the selected days (sender, text, time) to the daily export.</string>
+    <string name="sms_permission_required">Allow SMS access to export messages</string>
+    <string name="sms_permission_granted">SMS access granted</string>
+    <string name="sms_permission_denied">SMS access denied — SMS export is off</string>
 
     <!-- Data Types -->
     <string name="data_types">Data Types</string>
@@ -273,7 +280,7 @@
     <string name="theme_dark">Dark</string>
     <string name="language_label">Language</string>
     <string name="about">About</string>
-    <string name="app_description">Export Health Connect data to JSON, Google Drive and webhooks.</string>
+    <string name="app_description">Export Health Connect and SMS data to JSON, Google Drive and webhooks.</string>
     <string name="version_format">Version %1$s</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="checking_for_updates">Checking for updates…</string>
@@ -288,9 +295,9 @@
     <string name="release_notes_unavailable">Release notes are unavailable.</string>
     <string name="close">Close</string>
     <string name="github_repository">Open repository</string>
-    <string name="github_url" translatable="false">https://github.com/kas-cor/healthconnect-export</string>
-    <string name="releases_url" translatable="false">https://github.com/kas-cor/healthconnect-export/releases/latest</string>
-    <string name="api_releases_url" translatable="false">https://api.github.com/repos/kas-cor/healthconnect-export/releases/latest</string>
+    <string name="github_url" translatable="false">https://github.com/xYesh/HomeConnect</string>
+    <string name="releases_url" translatable="false">https://github.com/xYesh/HomeConnect/releases/latest</string>
+    <string name="api_releases_url" translatable="false">https://api.github.com/repos/xYesh/HomeConnect/releases/latest</string>
     <string name="nav_schedule">Plan</string>
     <string name="notification_channel_export">Scheduled export</string>
     <string name="notification_channel_export_desc">Shown while a scheduled export reads and delivers your health data.</string>

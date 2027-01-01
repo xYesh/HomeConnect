@@ -21,6 +21,7 @@ README_SECTION_ALLOWLIST: set[str] = set()
 ALLOWED_ENGLISH_IN_RU = {
     # TODO: Add sections here if they're intentionally omitted from README.ru.md
     # Example: "help", "troubleshooting"
+    "HomeConnect",
     "HealthConnect Export",
     "Google Drive",
     "Health Connect",

@@ -95,6 +95,7 @@ data class DailyHealthRecord(
     @SerialName("nutrition") val nutrition: List<NutritionData>? = null,
     @SerialName("speed") val speed: SpeedData? = null,
     @SerialName("menstruation") val menstruation: MenstruationData? = null,
+    @SerialName("sms") val sms: SmsData? = null,
     @SerialName("metadata") val metadata: ExportMetadata,
 ) {
     /**
@@ -124,6 +125,7 @@ data class DailyHealthRecord(
             restingHeartRate != null ||
             speed != null ||
             menstruation != null ||
+            sms != null ||
             !exercises.isNullOrEmpty() ||
             !nutrition.isNullOrEmpty()
 }
@@ -285,6 +287,25 @@ data class SpeedData(
     @SerialName("records_count") val recordsCount: Int = 0,
 )
 
+/**
+ * SMS messages of the day (the phone's inbox and sent items), exported next to
+ * the health data so a finance tracker or archive can read them from the same
+ * daily file without another app.
+ */
+@Serializable
+data class SmsMessage(
+    @SerialName("time") val time: String,
+    @SerialName("sender") val sender: String,
+    @SerialName("body") val body: String,
+    @SerialName("type") val type: String,
+)
+
+@Serializable
+data class SmsData(
+    @SerialName("total_messages") val totalMessages: Int,
+    @SerialName("messages") val messages: List<SmsMessage> = emptyList(),
+)
+
 @Serializable
 data class ExportMetadata(
     @SerialName("app_version") val appVersion: String,
@@ -358,6 +379,8 @@ data class ExportConfig(
     val selectedSourcePackage: String? = null,
     val exportFormat: ExportFormat = ExportFormat.JSON,
     val scheduleHour: Int? = null,
+    /** Include the day's SMS messages (`sms` section) next to the health data. */
+    val includeSms: Boolean = false,
 )
 
 @Serializable

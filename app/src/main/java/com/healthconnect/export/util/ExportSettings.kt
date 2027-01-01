@@ -30,6 +30,7 @@ object ExportSettings {
     const val KEY_EXPORT_FORMAT = "export_format"
     const val KEY_SCHEDULE_HOUR = "schedule_hour"
     const val KEY_FREQUENCY = "export_frequency"
+    const val KEY_INCLUDE_SMS = "include_sms"
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -47,6 +48,7 @@ object ExportSettings {
             selectedSourcePackage = prefs.getString(KEY_SOURCE_PACKAGE, null),
             exportFormat = enumOf(prefs.getString(KEY_EXPORT_FORMAT, null), ExportFormat.entries, ExportFormat.JSON),
             scheduleHour = prefs.getInt(KEY_SCHEDULE_HOUR, -1).takeIf { it in 0..23 },
+            includeSms = prefs.getBoolean(KEY_INCLUDE_SMS, false),
         )
     }
 

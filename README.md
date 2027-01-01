@@ -1,21 +1,24 @@
-# HealthConnect Export 📱
+# HomeConnect 📱
 
-[![CI](https://github.com/kas-cor/healthconnect-export/actions/workflows/build-apk.yml/badge.svg)](https://github.com/kas-cor/healthconnect-export/actions/workflows/build-apk.yml)
-[![Coverage](https://raw.githubusercontent.com/kas-cor/healthconnect-export/main/badges/coverage.svg)](https://github.com/kas-cor/healthconnect-export/actions/workflows/build-apk.yml)
-[![Branches](https://raw.githubusercontent.com/kas-cor/healthconnect-export/main/badges/branches.svg)](https://github.com/kas-cor/healthconnect-export/actions/workflows/build-apk.yml)
+[![CI](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml/badge.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
+[![Coverage](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/coverage.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
+[![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Version](https://img.shields.io/badge/version-1.14-blue)](CHANGELOG.md)
-[![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/kas-cor/healthconnect-export/releases)
+[![Version](https://img.shields.io/badge/version-1.16-blue)](CHANGELOG.md)
+[![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Russian](https://img.shields.io/badge/README-Russian-blue)](README.ru.md)
 
 > Coverage badge auto-updates on every push to `main` via CI.
 
-Android app for exporting Google Health Connect data to JSON format with optional Google Drive sync and webhook delivery. **Dual language support**: English and Russian.
+Android app for exporting Google Health Connect data **and SMS messages** to JSON format with optional Google Drive sync and webhook delivery. **Dual language support**: English and Russian.
+
+HomeConnect is a fork of [kas-cor/healthconnect-export](https://github.com/xYesh/HomeConnect) that adds SMS export.
 
 ## Features ✨
 
 - **Daily export** — one day = one JSON file (`health_YYYY-MM-DD.json`)
+- **SMS export** — opt-in switch on the Export tab adds every SMS of the selected days to the same daily file (`sms`: sender, body, ISO time, type); it reaches Google Drive and the webhook together with the health data, and asks for the `READ_SMS` permission when switched on
 - **Local storage** — files saved on device (external files dir)
 - **Scheduled export** — daily or weekly via WorkManager
 - **Google Drive sync** — optional, auto-sync to Drive
@@ -54,6 +57,7 @@ MainActivity → ExportScreen (Compose) → ExportViewModel
   ├─ WebhookManager            — webhook settings/send/test
   ├─ ScheduleManager           — schedule/cancel periodic exports
   ├─ HealthConnectRepository   — read Health Connect API (batch via TypeHandler)
+  ├─ SmsRepository             — read SMS (`content://sms`) for the day and attach them to the record
   ├─ LocalExportRepository     — save/read/delete JSON files
   ├─ GoogleDriveRepository     — Drive API calls (upload/list/delete)
   ├─ WebhookRepository         — POST with retry
@@ -110,7 +114,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Testing 🧪
 
 ```bash
-# Run all unit tests (467 tests)
+# Run all unit tests (476 tests)
 ./gradlew testDebugUnitTest
 
 # Coverage report + gate check
@@ -118,13 +122,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Open: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Test suites (467 total):**
+**Test suites (476 total):**
 
 | File | Tests | Scope |
 |---|---|---|
 | `ExportViewModelTest` | 63 | ViewModel states: export, webhook, Drive sign-in/session restore, signed-out flag, Drive scope consent, custom Google client ID, update check, export format, schedule hour, retention, file actions |
 | `WebhookRepositoryTest` | 42 | sendRecords via local HTTP server (success/error/auth/special chars/JSON body) + URL validation + retryability of HTTP codes |
 | `DataModelsSerializationTest` | 45 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
+| `SmsRepositoryTest` | 9 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip and `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: timestamp format/offset, ordering across zone offsets, 2000-per-day payload cap |
 | `GoogleClientIdStoreTest` | 11 | Custom OAuth client ID: bundled fallback, normalization, override lifecycle, validation |
 | `AppSignatureTest` | 5 | Signing SHA-1 shown in the UI: formatting, missing package, missing signer |
@@ -318,6 +323,27 @@ Blood pressure, blood glucose, oxygen saturation, weight, body fat and heart rat
 - a day with more than **2000** readings of one type (a device writing heart rate every second) is evenly subsampled — `records_count` and the aggregates still reflect every record
 - CSV keeps daily totals only; the detailed readings are JSON-only
 
+### SMS section
+
+When SMS export is on, the day's record carries that day's messages:
+
+```json
+{
+  "date": "2026-01-01",
+  "sms": {
+    "total_messages": 2,
+    "messages": [
+      { "time": "2026-01-01T09:15:22+05:30", "sender": "VM-HDFCBK", "body": "Rs.499 debited from A/c ...", "type": "inbox" },
+      { "time": "2026-01-01T09:20:03+05:30", "sender": "9898989898", "body": "reached home", "type": "sent" }
+    ]
+  }
+}
+```
+
+- `type` — `inbox`, `sent`, `draft`, `outbox`, `failed`, `queued` or `unknown`
+- the section is absent on days without SMS and when the switch or the permission is missing
+- CSV keeps only the daily count (`sms_total_messages`)
+
 ## Scheduling ⏰
 
 - **Manual**, **Daily** (24h), or **Weekly** (168h)
@@ -336,7 +362,7 @@ Blood pressure, blood glucose, oxygen saturation, weight, body fat and heart rat
 
 - **Languages**: English (default), Russian
 - **Locale switching**: Via Settings tab → Language
-- **Coverage**: All 238 strings translated in `values-ru/strings.xml`
+- **Coverage**: All 243 strings translated in `values-ru/strings.xml`
 - **Format safety**: All `%d`, `%s`, `%.1f` placeholders match between locales
 - **Persistence**: Selected locale saved in SharedPreferences
 
@@ -358,7 +384,7 @@ Every UI string:
 ### Technical details
 
 - Translation file: `app/src/main/res/values-ru/strings.xml`
-- All **238 strings** translated — no English string is left in the Russian locale
+- All **243 strings** translated — no English string is left in the Russian locale
 - Format placeholders (`%d`, `%s`, `%.1f`) match the English version exactly, so switching the language cannot crash the app
 - The choice is stored in `SharedPreferences` and restored after a restart
 - Health data is unaffected: the exported JSON uses English keys regardless of the UI language
@@ -397,7 +423,7 @@ Edit `app/src/main/res/values-de/strings.xml` — translate **all** values (`<st
 
 Important:
 - Preserve format placeholders (`%d`, `%s`, `%.1f`) — they are filled programmatically
-- Brand names (`HealthConnect Export`, `Google Drive`, `Health Connect`, `WorkManager`) can stay in English
+- Brand names (`HomeConnect`, `Google Drive`, `Health Connect`, `WorkManager`) can stay in English
 - Technical terms (`JSON`, `URL`, `Bearer`, `Webhook`) are typically left untranslated
 
 #### 3. Run the validator
@@ -455,6 +481,7 @@ Create a PR on GitHub with your translation files. After merging:
 | `RECEIVE_BOOT_COMPLETED` | Reschedule after reboot |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Optional Doze exemption, offered in the Schedule tab |
 | `health.READ_*` | Health Connect data types (20 types) |
+| `READ_SMS` | Optional SMS export (requested when the SMS switch is turned on) |
 | `health.READ_HEALTH_DATA_HISTORY` | Optional access to other apps’ records from more than 30 days before the first permission grant |
 | `health.READ_HEALTH_DATA_IN_BACKGROUND` | Reading Health Connect from the scheduled workers on Android 14+ |
 | `FOREGROUND_SERVICE_DATA_SYNC` | Best-effort foreground service while a worker reads |

@@ -45,6 +45,9 @@
     -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
+    <!-- SMS export (opt-in on the Export tab): reads the messages of the chosen days -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+
     <!-- Storage for local exports (legacy — scoped storage used on 33+) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

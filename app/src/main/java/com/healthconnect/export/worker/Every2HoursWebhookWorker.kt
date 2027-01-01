@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.*
 import com.healthconnect.export.data.ExportConfig
 import com.healthconnect.export.repository.HealthConnectRepository
+import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.repository.WebhookRepository
 import com.healthconnect.export.repository.WebhookResult
 import com.healthconnect.export.util.DeliveryLog
@@ -66,6 +67,7 @@ class Every2HoursWebhookWorker(
 
     private val healthRepo = HealthConnectRepository(applicationContext)
     private val webhookRepo = WebhookRepository(applicationContext)
+    private val smsRepo = SmsRepository(applicationContext)
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
@@ -85,12 +87,17 @@ class Every2HoursWebhookWorker(
                 // count as a delivered day.
                 val today = LocalDate.now()
                 val records =
-                    healthRepo
-                        .readPeriodInBatch(
-                            startDate = today,
-                            endDate = today,
-                            types = config.enabledTypes,
-                            selectedSourcePackage = config.selectedSourcePackage,
+                    smsRepo
+                        .attach(
+                            healthRepo.readPeriodInBatch(
+                                startDate = today,
+                                endDate = today,
+                                types = config.enabledTypes,
+                                selectedSourcePackage = config.selectedSourcePackage,
+                            ),
+                            today,
+                            today,
+                            config.includeSms,
                         ).filter { it.hasAnyData() }
 
                 if (records.isEmpty()) {
@@ -130,10 +137,11 @@ class Every2HoursWebhookWorker(
                 runCatching { Json.decodeFromString<ExportConfig>(configJson) }.getOrNull()
             } ?: return ExportSettings.loadConfig(applicationContext)
 
-        if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return fromInput
-
         val persisted = ExportSettings.loadConfig(applicationContext)
-        return fromInput.copy(
+        val current = fromInput.copy(includeSms = persisted.includeSms)
+        if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
+
+        return current.copy(
             webhookUrl = persisted.webhookUrl,
             webhookAuthToken = persisted.webhookAuthToken,
         )

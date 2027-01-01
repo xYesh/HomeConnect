@@ -1,4 +1,4 @@
-# HealthConnect Export — Project Documentation
+# HomeConnect — Project Documentation
 
 > Reviewed 2026-12-14 for [v1.14](https://github.com/kas-cor/healthconnect-export/releases/tag/v1.14). The tag points to `bf10122`; CI bumped `main` to `versionName = "1.14"`, `versionCode = 18` in `c715f7b`.
 
@@ -10,15 +10,15 @@
 
 ### Changes shipped in v1.14 (`HealthConnectExport-1.14.apk`)
 
-- [#109](https://github.com/kas-cor/healthconnect-export/pull/109) (`189ad54`, fixes #108): use AndroidX constants for sleep stages, glucose specimen sources, meal types and temperature sites. `mealType` is not `relationToMeal`. Deep sleep is 5 and REM is 6. Re-export affected dates to correct old labels.
+- [#109](https://github.com/xYesh/HomeConnect/pull/109) (`189ad54`, fixes #108): use AndroidX constants for sleep stages, glucose specimen sources, meal types and temperature sites. `mealType` is not `relationToMeal`. Deep sleep is 5 and REM is 6. Re-export affected dates to correct old labels.
 - The updated Compose dependencies require `compileSdk` 37.1 and an explicit Material3 `ExposedDropdownMenu` import. `minSdk` and `targetSdk` stay unchanged.
-- [#110](https://github.com/kas-cor/healthconnect-export/pull/110) (`8715dd7`): `JsonViewerDialog` reads on IO, formats and splits on Default, then highlights visible `LazyColumn` rows. The 1,024-character row limit applies only to display; copying uses the full formatted text.
+- [#110](https://github.com/xYesh/HomeConnect/pull/110) (`8715dd7`): `JsonViewerDialog` reads on IO, formats and splits on Default, then highlights visible `LazyColumn` rows. The 1,024-character row limit applies only to display; copying uses the full formatted text.
 
-**Unreleased:** [#95](https://github.com/kas-cor/healthconnect-export/pull/95) adds optional history access. It is separate from background read permission and is not in v1.14.
+**Unreleased:** [#95](https://github.com/xYesh/HomeConnect/pull/95) adds optional history access. It is separate from background read permission and is not in v1.14.
 
 ## Overview
 
-**HealthConnect Export** — Android-приложение для экспорта данных Google Health Connect в JSON-формат с опциональной синхронизацией на Google Drive и отправкой на webhook. Полная локализация: английский и русский языки. UI организован в виде вкладок (Export / History / Integrations / Schedule / Settings); встроена проверка обновлений через GitHub Releases.
+**HomeConnect** — Android-приложение для экспорта данных Google Health Connect в JSON-формат с опциональной синхронизацией на Google Drive и отправкой на webhook. Полная локализация: английский и русский языки. UI организован в виде вкладок (Export / History / Integrations / Schedule / Settings); встроена проверка обновлений через GitHub Releases.
 
 ### Core scenario
 
@@ -154,8 +154,8 @@ healthconnect-export/
 │       │       ├── DeliveryOutcome.kt               # Shared retry/notify decision for the delivery workers
 │       │       └── DeliveryWatchdog.kt              # Inexact Doze-allowed alarm (every 6 h) re-enqueuing both jobs
 │       ├── main/res/
-│       │   ├── values/strings.xml              # English (238 strings)
-│       │   ├── values-ru/strings.xml           # Russian (238 strings, полный перевод)
+│       │   ├── values/strings.xml              # English (243 strings)
+│       │   ├── values-ru/strings.xml           # Russian (243 strings, полный перевод)
 │       │   ├── values/themes.xml
 │       │   ├── drawable/ic_github.xml          # GitHub logo for the About card
 │       │   └── xml/health_connect_permissions.xml
@@ -220,6 +220,7 @@ healthconnect-export/
 ```
 UI → ViewModel → ExportDataUseCase (Flow<ExportStep>)
                 → HealthConnectRepository (read records, batch mode via TypeHandler)
+                → SmsRepository (optional SMS, attached to each day's record as `sms`)
                 → LocalExportRepository (save JSON)
                 → DriveManager → GoogleDriveRepository (sync, optional)
                 → WebhookManager → WebhookRepository (POST, optional)
@@ -261,7 +262,7 @@ Every2HoursWebhookWorker (every 2h)
 
 ## Unit tests
 
-**29 test files (467 tests on `main`):**
+**30 test files (476 tests on `main`):**
 
 | File | Tests | Scope |
 |---|---|---|
@@ -276,6 +277,7 @@ Every2HoursWebhookWorker (every 2h)
 | `JsonViewerDialogTest` | 2 | Lazy scrolling through 2,000 heart-rate samples and preserving long CSV rows for copying |
 | `DailyExportWorkerTest` | 32 | doWork() (success/no data/permission handling/4xx not retried/exceptions) + schedule() (daily/weekly/manual/cancel, schedule hour) |
 | `HumanReadableMapperTest` | 26 | 8 mapper functions: bodyPosition, specimenSource, sleepStage, exerciseType (every official id), etc. |
+| `SmsRepositoryTest` | 9 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip, `hasAnyData()`, CSV count |
 | `GoogleDriveRepositoryTest` | 26 | Drive sync: upload, list, download, delete, token handling, special characters |
 | `Every2HoursWebhookWorkerTest` | 20 | doWork (happy path, blank URL, empty day not delivered, permission handling, exceptions) + schedule/cancel |
 | `ExportDataUseCaseTest` | 16 | Export workflow: permissions, health check, progress, webhook, Drive sync |
@@ -609,5 +611,5 @@ Works with both manual and scheduled exports.
 - **Languages**: English (default), Russian
 - **Locale switching**: Via Settings tab → Language → System / English / Russian
 - **Locale persistence**: Saved to SharedPreferences, Activity recreates on change
-- **Coverage**: 238 string resources in each locale.
+- **Coverage**: 243 string resources in each locale.
 - **Validation**: `python3 scripts/locale-validator.py` checks locales and README section parity. `check_english_readme()` rejects Russian letters in `README.md` outside triple-backtick code fences, including inline code, headings and tables.

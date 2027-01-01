@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to HealthConnect Export will be documented in this file.
+All notable changes to HomeConnect will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Optional Health Connect history access for older exports (#95, thanks @veelck). On supported devices the app offers access once per session when the range starts more than 30 days ago. Declining still allows export within the default window if the selected types are authorized.
 - The warning explains the 30 days before the first grant and updates after returning from settings.
+
+---
+
+## [1.16] — 2026-01-01
+
+### Added
+- SMS export: an opt-in switch on the Export tab adds each day's SMS messages (sender, text, ISO time, type) to the daily JSON as the `sms` section, so they are saved locally and delivered to Google Drive and webhooks together with the health data. The `READ_SMS` runtime permission is requested when the switch is turned on; without it (or with the switch off) an export is unchanged.
+- CSV carries the daily count as `sms_total_messages`.
+
+### Changed
+- The app is now **HomeConnect** (application id `com.yesh.homeconnect`), forked from `kas-cor/healthconnect-export`; update check and repository links point at `xYesh/HomeConnect`.
 
 ---
 

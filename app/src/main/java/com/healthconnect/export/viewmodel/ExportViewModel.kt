@@ -16,6 +16,7 @@ import com.healthconnect.export.auth.GoogleClientIdStore
 import com.healthconnect.export.data.*
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.LocalExportRepository
+import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.usecase.ExportDataUseCase
 import com.healthconnect.export.usecase.ExportStep
 import com.healthconnect.export.util.AppSignature
@@ -47,6 +48,7 @@ data class ExportUiState(
     val driveStatus: DriveStatus = DriveStatus.NotConnected,
     val scheduleStatus: ScheduleStatus = ScheduleStatus.NotScheduled,
     val selectedTypes: Set<HealthDataType> = HealthDataType.entries.toSet(),
+    val includeSms: Boolean = false,
     val dateRangePreset: DateRangePreset = DateRangePreset.NONE,
     val startDate: LocalDate = LocalDate.now().minusDays(7),
     val endDate: LocalDate = LocalDate.now(),
@@ -58,6 +60,8 @@ data class ExportUiState(
     val autoSendWebhookEvery2Hours: Boolean = false,
     val webhookUrlError: String? = null,
     val message: String? = null,
+    /** True while the SMS permission dialog should be shown. */
+    val pendingSmsPermission: Boolean = false,
     val isDarkTheme: Boolean? = null,
     /** Whether `READ_HEALTH_DATA_HISTORY` is granted; hides the 30-day warning. */
     val historyAccessGranted: Boolean = false,
@@ -116,6 +120,7 @@ class ExportViewModel(
 
     private val healthRepo = HealthConnectRepository(getApplication())
     private val localRepo = LocalExportRepository(getApplication())
+    private val smsRepo = SmsRepository(getApplication())
     private val exportUseCase = ExportDataUseCase(healthRepo, localRepo)
 
     private val releaseJson = Json { ignoreUnknownKeys = true }
@@ -166,6 +171,7 @@ class ExportViewModel(
         private const val KEY_EXPORT_FORMAT = "export_format"
         private const val KEY_SCHEDULE_HOUR = "schedule_hour"
         private const val KEY_RETENTION_DAYS = "retention_days"
+        private const val KEY_INCLUDE_SMS = "include_sms"
     }
 
     // Helper to get localized strings from resources
@@ -187,6 +193,7 @@ class ExportViewModel(
         loadScheduleHour()
         loadRetentionDays()
         loadFrequency()
+        loadIncludeSms()
         loadGoogleClientId()
         refreshDeliveryStatus()
         // A stale delivery pipeline must not wait for the next watchdog alarm:
@@ -245,6 +252,40 @@ class ExportViewModel(
     private fun saveSelectedTypes(types: Set<HealthDataType>) {
         val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putStringSet(KEY_SELECTED_TYPES, types.map { it.name }.toSet()).apply()
+    }
+
+    private fun loadIncludeSms() {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _uiState.update { it.copy(includeSms = prefs.getBoolean(KEY_INCLUDE_SMS, false)) }
+    }
+
+    /**
+     * Switches SMS export on or off. Asking for the permission right away keeps
+     * the scheduled export from silently skipping SMS later.
+     */
+    fun setIncludeSms(enabled: Boolean) {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_INCLUDE_SMS, enabled).apply()
+        _uiState.update {
+            it.copy(
+                includeSms = enabled,
+                pendingSmsPermission = enabled && !smsRepo.hasPermission(),
+                message = if (enabled && !smsRepo.hasPermission()) str(R.string.sms_permission_required) else it.message,
+            )
+        }
+    }
+
+    fun onSmsPermissionResult(granted: Boolean) {
+        if (granted) {
+            _uiState.update { it.copy(pendingSmsPermission = false, message = str(R.string.sms_permission_granted)) }
+            return
+        }
+        // Denied: switch SMS export back off, so the switch never claims data it cannot read.
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_INCLUDE_SMS, false).apply()
+        _uiState.update {
+            it.copy(pendingSmsPermission = false, includeSms = false, message = str(R.string.sms_permission_denied))
+        }
     }
 
     private fun loadThemePreference() {
@@ -729,6 +770,7 @@ class ExportViewModel(
             selectedSourcePackage = s.selectedSourcePackage,
             exportFormat = s.exportFormat,
             scheduleHour = s.scheduleHour,
+            includeSms = s.includeSms,
         )
     }
 
@@ -782,8 +824,12 @@ class ExportViewModel(
     fun exportNow() {
         Log.d("ExportViewModel", "exportNow() called")
         val currentState = _uiState.value
-        if (currentState.selectedTypes.isEmpty()) {
+        if (currentState.selectedTypes.isEmpty() && !currentState.includeSms) {
             _uiState.update { it.copy(message = str(R.string.vm_no_data_types)) }
+            return
+        }
+        if (currentState.includeSms && !smsRepo.hasPermission()) {
+            _uiState.update { it.copy(pendingSmsPermission = true, message = str(R.string.sms_permission_required)) }
             return
         }
         if (currentState.startDate.isAfter(currentState.endDate)) {

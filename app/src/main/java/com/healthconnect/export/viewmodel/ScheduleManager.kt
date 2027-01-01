@@ -52,6 +52,7 @@ class ScheduleManager(
             selectedSourcePackage = state.selectedSourcePackage,
             exportFormat = state.exportFormat,
             scheduleHour = state.scheduleHour,
+            includeSms = state.includeSms,
         )
 
     /**

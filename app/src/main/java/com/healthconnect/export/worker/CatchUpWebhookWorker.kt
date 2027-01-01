@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.healthconnect.export.repository.HealthConnectRepository
+import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.repository.WebhookRepository
 import com.healthconnect.export.repository.WebhookResult
 import com.healthconnect.export.util.DeliveryLog
@@ -40,6 +41,7 @@ class CatchUpWebhookWorker(
 
     internal var healthRepo = HealthConnectRepository(applicationContext)
     internal var webhookRepo = WebhookRepository(applicationContext)
+    internal var smsRepo = SmsRepository(applicationContext)
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
@@ -71,12 +73,17 @@ class CatchUpWebhookWorker(
                 ExportForegroundNotifier.promoteToForeground(this@CatchUpWebhookWorker)
 
                 val records =
-                    healthRepo
-                        .readPeriodInBatch(
-                            startDate = start,
-                            endDate = today,
-                            types = config.enabledTypes,
-                            selectedSourcePackage = config.selectedSourcePackage,
+                    smsRepo
+                        .attach(
+                            healthRepo.readPeriodInBatch(
+                                startDate = start,
+                                endDate = today,
+                                types = config.enabledTypes,
+                                selectedSourcePackage = config.selectedSourcePackage,
+                            ),
+                            start,
+                            today,
+                            config.includeSms,
                         ).filter { it.hasAnyData() }
 
                 if (records.isEmpty()) {

@@ -6,6 +6,7 @@ import com.healthconnect.export.data.ExportConfig
 import com.healthconnect.export.data.ExportSummary
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.LocalExportRepository
+import com.healthconnect.export.repository.SmsRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -70,7 +71,7 @@ class ExportDataUseCase(
      * Execute the export workflow, emitting progress events.
      */
     fun execute(
-        @Suppress("UNUSED_PARAMETER") context: Context,
+        context: Context,
         config: ExportConfig,
         startDate: LocalDate,
         endDate: LocalDate,
@@ -115,16 +116,21 @@ class ExportDataUseCase(
                 // so we collect events into a thread-safe list and emit after the call returns.
                 val readProgress = mutableListOf<ExportStep>()
                 val records =
-                    healthRepo.readPeriodInBatch(
-                        startDate = startDate,
-                        endDate = endDate,
-                        types = config.enabledTypes,
-                        selectedSourcePackage = config.selectedSourcePackage,
-                        onPageProgress = { typeName, pageNumber ->
-                            synchronized(readProgress) {
-                                readProgress.add(ExportStep.Progress("read:$typeName:$pageNumber"))
-                            }
-                        },
+                    SmsRepository(context).attach(
+                        healthRepo.readPeriodInBatch(
+                            startDate = startDate,
+                            endDate = endDate,
+                            types = config.enabledTypes,
+                            selectedSourcePackage = config.selectedSourcePackage,
+                            onPageProgress = { typeName, pageNumber ->
+                                synchronized(readProgress) {
+                                    readProgress.add(ExportStep.Progress("read:$typeName:$pageNumber"))
+                                }
+                            },
+                        ),
+                        startDate,
+                        endDate,
+                        config.includeSms,
                     )
                 // Emit collected page progress (copy outside synchronized to avoid emit inside critical section)
                 val progressSnapshot = synchronized(readProgress) { readProgress.toList() }

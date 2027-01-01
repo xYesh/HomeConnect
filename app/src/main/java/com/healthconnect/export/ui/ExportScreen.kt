@@ -1,5 +1,8 @@
 package com.healthconnect.export.ui
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -87,6 +90,7 @@ import com.healthconnect.export.ui.components.MaterialCard
 import com.healthconnect.export.ui.components.MaterialSectionHeader
 import com.healthconnect.export.ui.components.ReleaseNotesDialog
 import com.healthconnect.export.ui.components.ScheduleCard
+import com.healthconnect.export.ui.components.SmsCard
 import com.healthconnect.export.ui.components.WebhookCard
 import com.healthconnect.export.viewmodel.ExportViewModel
 import com.healthconnect.export.viewmodel.UpdateCheckState
@@ -128,6 +132,15 @@ fun ExportScreen(
 
     LaunchedEffect(viewModel.pendingPermissions) {
         viewModel.pendingPermissions?.let(onRequestHealthPermissions)
+    }
+
+    // SMS is an ordinary runtime permission, so it cannot ride the Health Connect dialog.
+    val smsPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+        ) { granted -> viewModel.onSmsPermissionResult(granted) }
+    LaunchedEffect(uiState.pendingSmsPermission) {
+        if (uiState.pendingSmsPermission) smsPermissionLauncher.launch(Manifest.permission.READ_SMS)
     }
 
     // Close the release-notes dialog if the update state changes (e.g. after a re-check)
@@ -375,6 +388,12 @@ private fun ExportHomeContent(
             )
         }
         item {
+            SmsCard(
+                includeSms = uiState.includeSms,
+                onToggle = viewModel::setIncludeSms,
+            )
+        }
+        item {
             DataSourceCard(
                 availableSources = uiState.availableSources,
                 selectedSourcePackage = uiState.selectedSourcePackage,
@@ -391,7 +410,7 @@ private fun ExportHomeContent(
                 progressDate = uiState.progressDate,
                 progressCurrent = uiState.progressCurrent,
                 progressTotal = uiState.progressTotal,
-                selectedTypesCount = uiState.selectedTypes.size,
+                selectedTypesCount = uiState.selectedTypes.size + if (uiState.includeSms) 1 else 0,
                 onExport = viewModel::exportNow,
                 onCancel = viewModel::cancelExportNow,
             )

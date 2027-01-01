@@ -51,6 +51,7 @@ object CsvMapper {
             "speed_records" to { r -> r.speed?.recordsCount },
             "menstruation_flow" to { r -> r.menstruation?.flowType },
             "menstruation_time" to { r -> r.menstruation?.time },
+            "sms_total_messages" to { r -> r.sms?.totalMessages },
             "metadata_app_version" to { r -> r.metadata.appVersion },
             "metadata_export_timestamp" to { r -> r.metadata.exportTimestamp },
             "metadata_timezone" to { r -> r.metadata.timezone },
