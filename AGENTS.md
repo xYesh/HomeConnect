@@ -346,7 +346,7 @@ Push
  ├─ coverage   — jacocoTestReport + jacocoTestCoverageVerification
  │                → on push to main: generate + commit coverage badge
  │                → upload coverage-html (7d) + coverage-xml (30d)
- └─ build-debug — assembleDebug → upload debug APK (7d)
+ └─ build-debug — assembleDebug → (re-sign with STABLE_KEYSTORE_B64 secret when set) → upload debug APK (7d)
 
 Tag push (after lint + test + coverage + locale + build-debug):
  └─ build-release

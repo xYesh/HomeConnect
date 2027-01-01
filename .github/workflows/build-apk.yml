@@ -149,6 +149,11 @@ jobs:
 
   build-debug:
     runs-on: ubuntu-latest
+    env:
+      # When set, the debug APK is re-signed with this stable keystore so
+      # `adb install -r` updates in place instead of uninstalling (the runner's
+      # auto-generated debug key changes on every run).
+      STABLE_KEYSTORE_B64: ${{ secrets.STABLE_KEYSTORE_B64 }}
     steps:
     - uses: actions/checkout@v7
       with:
@@ -171,6 +176,22 @@ jobs:
     - run: echo "sdk.dir=${ANDROID_HOME}" > local.properties
     - name: Build Debug APK
       run: ./gradlew assembleDebug 2>&1 | tail -20
+    - name: Sign debug APK with the stable key
+      if: env.STABLE_KEYSTORE_B64 != ''
+      env:
+        STABLE_STORE_PASSWORD: ${{ secrets.STABLE_STORE_PASSWORD }}
+        STABLE_KEY_ALIAS: ${{ secrets.STABLE_KEY_ALIAS }}
+        STABLE_KEY_PASSWORD: ${{ secrets.STABLE_KEY_PASSWORD }}
+      run: |
+        printf '%s' "$STABLE_KEYSTORE_B64" | base64 -d > /tmp/stable.jks
+        test -s /tmp/stable.jks
+        APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+        APK=app/build/outputs/apk/debug/app-debug.apk
+        "$APKSIGNER" sign --ks /tmp/stable.jks --ks-key-alias "$STABLE_KEY_ALIAS" \
+          --ks-pass "pass:$STABLE_STORE_PASSWORD" --key-pass "pass:$STABLE_KEY_PASSWORD" \
+          --out /tmp/app-debug-signed.apk "$APK"
+        mv /tmp/app-debug-signed.apk "$APK"
+        "$APKSIGNER" verify "$APK"
     - name: Rename Debug APK
       run: |
         VERSION=$(grep versionName app/build.gradle.kts | grep -oP '\d[\d.]*')
