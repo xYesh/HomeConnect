@@ -179,7 +179,10 @@ jobs:
     - name: Build Release APK
       env:
         KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      run: ./gradlew assembleRelease 2>&1 | tail -20
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      run: |
+        set -o pipefail
+        ./gradlew assembleRelease 2>&1 | tail -20
     - name: Rename Release APK
       run: |
         VERSION=$(grep versionName app/build.gradle.kts | grep -oP '\d[\d.]*')
