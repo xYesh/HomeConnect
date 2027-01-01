@@ -335,6 +335,23 @@ data class SmsOtpRules(
     }
 }
 
+/** An export request queued by the user's server for the app to execute. */
+@Serializable
+data class ServerCommand(
+    val id: String,
+    val start: String? = null,
+    val end: String? = null,
+    @SerialName("include_sms") val includeSms: Boolean? = null,
+    /** `FULL` / `MASK` / `EXCLUDE`; unknown values fall back to the app setting. */
+    @SerialName("otp_mode") val otpMode: String? = null,
+    val reason: String? = null,
+)
+
+@Serializable
+data class ServerCommandsResponse(
+    val commands: List<ServerCommand> = emptyList(),
+)
+
 @Serializable
 data class SmsData(
     @SerialName("total_messages") val totalMessages: Int,
@@ -418,6 +435,8 @@ data class ExportConfig(
     val smsOtpMode: SmsOtpMode = SmsOtpMode.FULL,
     /** Optional URL serving an [SmsOtpRules] JSON; blank = built-in rules. */
     val smsRulesUrl: String = "",
+    /** Optional URL polled for [ServerCommand]s (export requests from the server). */
+    val commandUrl: String = "",
 )
 
 @Serializable

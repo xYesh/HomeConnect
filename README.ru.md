@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.19-blue)](CHANGELOG.md)
+[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.20-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Английский](https://img.shields.io/badge/README-English-blue)](README.md)
 
@@ -108,7 +108,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Тестирование 🧪
 
 ```bash
-# Запустить все модульные тесты (422)
+# Запустить все модульные тесты (425)
 ./gradlew testDebugUnitTest
 
 # Отчёт покрытия + проверка порогов
@@ -116,13 +116,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Открыть: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Наборы тестов (всего 422):**
+**Наборы тестов (всего 425):**
 
 | Файл | Тестов | Что проверяет |
 |---|---|---|
 | `ExportViewModelTest` | 47 | Состояния ViewModel: экспорт, webhook, проверка обновлений, формат, час расписания, retention, действия с файлами |
 | `WebhookRepositoryTest` | 42 | sendRecords через локальный HTTP-сервер (успех/ошибка/авторизация/спецсимволы/JSON-тело) + валидация URL + retry-политика по HTTP-кодам |
 | `DataModelsSerializationTest` | 46 | Roundtrip-сериализация: DailyHealthRecord, ExportConfig (включая формат/час), enum-ы, SpeedData, sourceDisplayName, `hasAnyData()`, детальные измерения |
+| `ServerCommandTest` | 3 | JSON команд сервера (поля, значения по умолчанию) и `command_id` только в ответах на команду |
 | `SmsRepositoryTest` | 15 | Экспорт SMS: имена типов сообщений, ISO-время и разбиение по дням, `attach` выключен/нет разрешения, JSON-roundtrip секции `sms` и `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Детальные измерения: формат времени и смещение, порядок при разных зонах, лимит 2000 замеров в сутки |
 | `LocalExportRepositoryTest` | 31 | Файловые операции: сохранение (JSON/CSV), список, очистка, удаление обоих форматов, формат имени |
@@ -339,6 +340,18 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
 - `version` — ваша нумерация набора правил
 - если `detect`/`mask` не переданы — используется встроенный список; некорректные или слишком длинные шаблоны пропускаются (до 64 правил, 512 символов)
 - пустой набор (оба списка пусты) игнорируется, остаются прежние правила
+
+#### Экспорт по запросу сервера (необязательно)
+
+Если задан «URL команд» (вкладка «Интеграции»), приложение примерно каждые 30 минут опрашивает его (GET, Bearer = токен webhook) и выполняет запросы на экспорт:
+
+```json
+{ "commands": [ { "id": "c_abc", "start": "2026-12-13", "end": "2026-12-15", "include_sms": true, "otp_mode": "MASK" } ] }
+```
+
+- `start`/`end` — период экспорта (до 400 дней); `include_sms`/`otp_mode` переопределяют настройки приложения для этой команды
+- результат сохраняется локально и отправляется на webhook как `{"messages": [...], "command_id": "c_abc"}`; пустой период тоже отправляется (`"messages": []`), чтобы сервер знал, что данных за эти дни нет
+- выполненные id запоминаются (последние 100), поэтому повторно выданная сервером команда не выполняется дважды; неудачная отправка повторяется с backoff WorkManager
 
 ## Расписание ⏰
 

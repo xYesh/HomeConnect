@@ -26,12 +26,17 @@ class SmsRulesRepository(
         return runCatching { json.decodeFromString<SmsOtpRules>(raw) }.getOrDefault(SmsOtpRules.DEFAULT)
     }
 
-    suspend fun resolve(url: String): SmsOtpRules {
+    suspend fun resolve(
+        url: String,
+        token: String = "",
+    ): SmsOtpRules {
         if (url.isBlank()) return SmsOtpRules.DEFAULT
         return withContext(Dispatchers.IO) {
             try {
                 val connection = URL(url).openConnection() as HttpURLConnection
                 connection.requestMethod = "GET"
+                connection.setRequestProperty("Accept", "application/json")
+                if (token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 10_000
                 try {
@@ -86,7 +91,7 @@ class SmsRulesRepository(
             if (!config.includeSms || config.smsOtpMode == SmsOtpMode.FULL) {
                 SmsOtpRules.DEFAULT
             } else {
-                SmsRulesRepository(context).resolve(config.smsRulesUrl)
+                SmsRulesRepository(context).resolve(config.smsRulesUrl, config.webhookAuthToken)
             }
     }
 }

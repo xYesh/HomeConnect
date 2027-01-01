@@ -142,7 +142,7 @@ class Every2HoursWebhookWorker(
             } ?: return ExportSettings.loadConfig(applicationContext)
 
         val persisted = ExportSettings.loadConfig(applicationContext)
-        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl)
+        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(

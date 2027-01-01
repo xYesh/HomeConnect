@@ -47,6 +47,12 @@
     <string name="sms_rules_url_placeholder" translatable="false">https://your-server/homeconnect/sms-rules.json</string>
     <string name="sms_rules_url_help">Fetched before each export (GET, JSON); built-in rules or the last good fetch are used when it is blank or fails.</string>
 
+    <!-- Server commands -->
+    <string name="server_commands_title">Server commands</string>
+    <string name="command_url_label">Command URL (optional)</string>
+    <string name="command_url_placeholder" translatable="false">https://your-server/commands</string>
+    <string name="command_url_help">Polled every 30 minutes (GET, webhook token) for export requests; the requested date ranges are exported and posted to the webhook with the command id.</string>
+
     <!-- Data Types -->
     <string name="data_types">Data Types</string>
     <string name="select_all">Select all</string>

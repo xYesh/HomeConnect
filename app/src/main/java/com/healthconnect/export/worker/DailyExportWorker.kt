@@ -46,6 +46,8 @@ class DailyExportWorker(
             // The every-2-hours webhook has its own switch: switching the export
             // frequency to Manual must not silently disable it.
             scheduleEvery2HoursWebhook(context, config)
+            // Server-requested exports run whenever a command URL is configured.
+            ServerCommandWorker.schedule(context, config)
 
             if (config.frequency == ExportFrequency.MANUAL) {
                 WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
@@ -90,6 +92,7 @@ class DailyExportWorker(
         fun cancel(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
             Every2HoursWebhookWorker.cancel(context)
+            ServerCommandWorker.cancel(context)
         }
 
         /** Cancels only the periodic export, leaving the every-2-hours webhook job alone. */
@@ -215,7 +218,7 @@ class DailyExportWorker(
             )
         // The SMS switch is likewise read at run time: a job enqueued before the
         // switch was turned on must still export SMS (and vice versa).
-        val current = base.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl)
+        val current = base.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(

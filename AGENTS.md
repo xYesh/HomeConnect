@@ -68,6 +68,7 @@ MainActivity (ComponentActivity)
 - **Export format** (`ExportFormat` in ExportConfig): JSON or CSV; `CsvMapper` keeps header and row columns in sync from one definition. Saving a day removes the counterpart-format file.
 - **Detailed readings**: blood pressure, blood glucose, oxygen saturation, weight, body fat and heart rate carry the raw measurements next to the aggregate (`readings` / `samples` in `DataModels.kt`, filled by the `extract*` functions). Timestamps are ISO-8601 with the record's own offset, `source` is the data-origin package; the lists default to empty so older JSON parses, and only JSON gets them. `HealthConnectRepository.capReadings()` evenly subsamples any list above `MAX_READINGS_PER_DAY` (2000) so a one-sample-per-second device cannot produce a multi-megabyte day file or webhook body. Heart-rate samples are ordered by `Instant`, never by the formatted string — records from different apps carry different offsets.
 - **SMS rules**: `SmsRulesRepository.rulesFor(context, config)` resolves the rule set (default `SmsOtpRules.DEFAULT` unless SMS + MASK/EXCLUDE are on; then GET `sms_rules_url`, cache in pref `sms_rules_json`, fall back to cache/defaults). `SmsOtpMatcher` compiles `detect`/`mask` (max 64 rules, 512 chars, invalid skipped); detect runs on `sender + "\n" + body`, mask rewrites the body. Workers and the use case pass the resolved rules into `SmsRepository.attach`.
+- **Server commands**: `ServerCommandWorker` (30-minute periodic, scheduled from `DailyExportWorker.schedule` whenever `ExportConfig.commandUrl` + `webhookUrl` are set, cancelled in `DailyExportWorker.cancel`, rescheduled on `setCommandUrl`/app start). Each run: `ServerCommandRepository.fetch` (Bearer = `webhookAuthToken`) → skip ids in `server_commands_handled` prefs → per command `config.copy(includeSms = cmd.includeSms ?: config.includeSms, smsOtpMode = enum name ?: config.smsOtpMode)` → `SmsRepository.attach(healthRepo.readPeriodInBatch(...), start, end, includeSms, otpMode, SmsRulesRepository.rulesFor(...))` → `localRepo.saveRecords` (if any data) → `webhookRepo.sendRecords(url, records, token, commandId = cmd.id)`; empty results are still POSTed; failed upload / `SecurityException` → `Result.retry()`; malformed dates and ranges ≥ 400 days are skipped. Backend: `/opt/docker/homeconnect` (stdlib python, `/central-db/homeconnect.db`, tailnet `https://minipc.tailda4dbd.ts.net:16443`).
 - **SMS OTP modes**: `ExportConfig.smsOtpMode` (`FULL`/`MASK`/`EXCLUDE`, pref `sms_otp_mode`); the default rule is keyword (OTP/one-time password/verification code/login code/security code/2FA/passcode) + a standalone 4–8 digit code; `MASK` rewrites every 4+ digit group in a classified message to `****`, `EXCLUDE` skips it. `SmsOtpMatcher` applies the active `SmsOtpRules`; workers refresh mode/rules URL from prefs at run time like `includeSms`.
 - **Retention**: `retentionDays` in settings — `cleanupOldExports()` runs at app start and after each export, deleting files older than the cutoff.
 - **Schedule time of day**: `scheduleHour` in ExportConfig; `DailyExportWorker.schedule()` sets an initial delay until the next occurrence of that hour; `ScheduleManager.rescheduleExport()` re-creates the work silently when the hour changes.
@@ -241,7 +242,7 @@ Every2HoursWebhookWorker (every 2h)
 
 ## Unit tests
 
-**27 test files (422 tests on `main`):**
+**28 test files (425 tests on `main`):**
 
 | File | Tests | Scope |
 |---|---|---|
@@ -254,6 +255,7 @@ Every2HoursWebhookWorker (every 2h)
 | `JsonViewerDialogTest` | 2 | Lazy scrolling through 2,000 heart-rate samples and preserving long CSV rows for copying |
 | `DailyExportWorkerTest` | 29 | doWork() (success/no data/permission handling/4xx not retried/exceptions) + schedule() (daily/weekly/manual/cancel, schedule hour) |
 | `HumanReadableMapperTest` | 26 | 8 mapper functions: bodyPosition, specimenSource, sleepStage, exerciseType (every official id), etc. |
+| `ServerCommandTest` | 3 | server command JSON (fields, defaults) and `command_id` only present on command answers |
 | `SmsRepositoryTest` | 15 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip, `hasAnyData()`, CSV count, OTP detection/masking, server rules parsing |
 | `Every2HoursWebhookWorkerTest` | 20 | doWork (happy path, blank URL, empty day not delivered, permission handling, exceptions) + schedule/cancel |
 | `CsvMapperTest` | 13 | CSV flattening: header/row sync, RFC 4180 escaping, double formatting, missing sections |

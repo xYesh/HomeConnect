@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Version](https://img.shields.io/badge/version-1.19-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.20-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Russian](https://img.shields.io/badge/README-Russian-blue)](README.ru.md)
 
@@ -108,7 +108,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Testing 🧪
 
 ```bash
-# Run all unit tests (422 tests)
+# Run all unit tests (425 tests)
 ./gradlew testDebugUnitTest
 
 # Coverage report + gate check
@@ -116,13 +116,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Open: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Test suites (422 total):**
+**Test suites (425 total):**
 
 | File | Tests | Scope |
 |---|---|---|
 | `ExportViewModelTest` | 47 | ViewModel states: export, webhook, update check, export format, schedule hour, retention, file actions |
 | `WebhookRepositoryTest` | 42 | sendRecords via local HTTP server (success/error/auth/special chars/JSON body) + URL validation + retryability of HTTP codes |
 | `DataModelsSerializationTest` | 46 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
+| `ServerCommandTest` | 3 | server command JSON (fields, defaults) and `command_id` only present on command answers |
 | `SmsRepositoryTest` | 15 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip and `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: timestamp format/offset, ordering across zone offsets, 2000-per-day payload cap |
 | `LocalExportRepositoryTest` | 31 | File operations: save (JSON/CSV), list, cleanup, delete both formats, filename format |
@@ -339,6 +340,18 @@ Instead of the built-in heuristic the app can fetch a rule set from a URL you ru
 - `version` — your own numbering, for tracking the rule set
 - omitted `detect`/`mask` → the built-in list is used; invalid or oversized patterns are skipped (max 64 rules, 512 chars each)
 - an empty rule set (both lists empty) is ignored, the previous rules stay
+
+#### Server-requested exports (optional)
+
+With a "Command URL" set (Integrations tab), the app polls it about every 30 minutes (GET, Bearer = webhook token) and runs any export requests it returns:
+
+```json
+{ "commands": [ { "id": "c_abc", "start": "2026-12-13", "end": "2026-12-15", "include_sms": true, "otp_mode": "MASK" } ] }
+```
+
+- `start`/`end` — the date range to export (max 400 days); `include_sms`/`otp_mode` override the app settings for that one command
+- the export is saved locally and POSTed to the webhook as `{"messages": [...], "command_id": "c_abc"}` — an empty range is posted too (`"messages": []`) so the server learns those days really had no data
+- executed ids are remembered (last 100) so a command the server keeps returning is not run twice; a failed upload is retried with WorkManager backoff
 
 ## Scheduling ⏰
 

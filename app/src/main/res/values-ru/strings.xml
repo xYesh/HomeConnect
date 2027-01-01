@@ -47,6 +47,12 @@
     <string name="sms_rules_url_placeholder" translatable="false">https://your-server/homeconnect/sms-rules.json</string>
     <string name="sms_rules_url_help">Запрашивается перед каждым экспортом (GET, JSON); если поле пустое или запрос не удался, используются встроенные правила или последние успешно полученные.</string>
 
+    <!-- Server commands -->
+    <string name="server_commands_title">Команды сервера</string>
+    <string name="command_url_label">URL команд (необязательно)</string>
+    <string name="command_url_placeholder" translatable="false">https://your-server/commands</string>
+    <string name="command_url_help">Опрашивается каждые 30 минут (GET, токен webhook) на предмет запросов экспорта; запрошенные периоды экспортируются и отправляются на webhook с id команды.</string>
+
     <!-- Data Types -->
     <string name="data_types">Типы данных</string>
     <string name="select_all">Выбрать все</string>

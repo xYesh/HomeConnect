@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.20] — 2027-01-01
+
+### Added
+- Server-requested exports: optional "Command URL" on the Integrations tab. A 30-minute worker polls it (`GET`, `Bearer` = webhook token) for `{commands:[{id,start,end,include_sms?,otp_mode?}]}`, exports each requested range (health + SMS, per-command OTP mode and the current OTP rules), saves it locally and POSTs it to the webhook with `command_id`. Empty ranges are posted too so the server can confirm those days really have no data. Executed ids are kept (last 100); upload/permission failures retry with WorkManager backoff.
+- `WebhookPayload.commandId` (`command_id`, omitted unless set).
+
+### Changed
+- `SmsRulesRepository` sends the webhook Bearer token with the rules request.
+
+---
+
 ## [1.19] — 2026-01-01
 
 ### Added

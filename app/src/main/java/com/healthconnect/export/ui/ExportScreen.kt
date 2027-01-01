@@ -88,6 +88,7 @@ import com.healthconnect.export.ui.components.MaterialCard
 import com.healthconnect.export.ui.components.MaterialSectionHeader
 import com.healthconnect.export.ui.components.ReleaseNotesDialog
 import com.healthconnect.export.ui.components.ScheduleCard
+import com.healthconnect.export.ui.components.ServerCommandsCard
 import com.healthconnect.export.ui.components.SmsCard
 import com.healthconnect.export.ui.components.WebhookCard
 import com.healthconnect.export.viewmodel.ExportViewModel
@@ -525,6 +526,13 @@ private fun IntegrationsContent(
                 onToggle = viewModel::setAutoSendWebhook,
                 onTestClick = viewModel::testWebhook,
                 onCancelTestClick = viewModel::cancelTestWebhook,
+            )
+        }
+        item {
+            ServerCommandsCard(
+                url = uiState.commandUrl,
+                urlError = uiState.commandUrlError,
+                onUrlChange = viewModel::setCommandUrl,
             )
         }
         item { Spacer(modifier = Modifier.size(16.dp)) }

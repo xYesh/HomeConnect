@@ -17,6 +17,8 @@ import java.net.URL
 @Serializable
 data class WebhookPayload(
     val messages: List<DailyHealthRecord>,
+    /** Set when the payload answers a server command, so the server can close it. */
+    @kotlinx.serialization.SerialName("command_id") val commandId: String? = null,
 )
 
 class WebhookRepository(
@@ -59,12 +61,13 @@ class WebhookRepository(
         webhookUrl: String,
         records: List<DailyHealthRecord>,
         authToken: String? = null,
+        commandId: String? = null,
     ): WebhookResult =
         withContext(Dispatchers.IO) {
             val maxAttempts = 2
             var lastResult: WebhookResult? = null
             for (attempt in 1..maxAttempts) {
-                lastResult = trySend(webhookUrl, records, authToken)
+                lastResult = trySend(webhookUrl, records, authToken, commandId)
                 when (lastResult) {
                     is WebhookResult.Success -> return@withContext lastResult
                     is WebhookResult.Error -> {
@@ -85,6 +88,7 @@ class WebhookRepository(
         webhookUrl: String,
         records: List<DailyHealthRecord>,
         authToken: String?,
+        commandId: String? = null,
     ): WebhookResult =
         try {
             val url = URL(webhookUrl)
@@ -99,7 +103,7 @@ class WebhookRepository(
             connection.connectTimeout = 15_000
             connection.readTimeout = 15_000
 
-            val body = json.encodeToString(WebhookPayload(records))
+            val body = json.encodeToString(WebhookPayload(records, commandId))
 
             OutputStreamWriter(connection.outputStream).use { writer ->
                 writer.write(body)

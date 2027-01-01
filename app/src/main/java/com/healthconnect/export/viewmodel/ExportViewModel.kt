@@ -20,6 +20,7 @@ import com.healthconnect.export.util.DeliveryLog
 import com.healthconnect.export.util.ExportSettings
 import com.healthconnect.export.util.LocaleManager
 import com.healthconnect.export.worker.DeliveryWatchdog
+import com.healthconnect.export.worker.ServerCommandWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,8 @@ data class ExportUiState(
     val smsOtpMode: SmsOtpMode = SmsOtpMode.FULL,
     val smsRulesUrl: String = "",
     val smsRulesUrlError: String? = null,
+    val commandUrl: String = "",
+    val commandUrlError: String? = null,
     val dateRangePreset: DateRangePreset = DateRangePreset.NONE,
     val startDate: LocalDate = LocalDate.now().minusDays(7),
     val endDate: LocalDate = LocalDate.now(),
@@ -144,6 +147,7 @@ class ExportViewModel(
         private const val KEY_INCLUDE_SMS = "include_sms"
         private const val KEY_SMS_OTP_MODE = "sms_otp_mode"
         private const val KEY_SMS_RULES_URL = "sms_rules_url"
+        private const val KEY_COMMAND_URL = "command_url"
     }
 
     // Helper to get localized strings from resources
@@ -168,6 +172,7 @@ class ExportViewModel(
         loadIncludeSms()
         loadSmsOtpMode()
         loadSmsRulesUrl()
+        loadCommandUrl()
         refreshDeliveryStatus()
         // A stale delivery pipeline must not wait for the next watchdog alarm:
         // the user is here now, so fill the gap right away.
@@ -180,6 +185,7 @@ class ExportViewModel(
         // Re-schedule the periodic export without popping a confirmation
         // snackbar at every app start.
         scheduleManager.scheduleExport(_uiState.value, showMessage = false)
+        ServerCommandWorker.schedule(getApplication(), currentExportConfig())
         // A configured background delivery cannot read anything without the
         // background-read permission, so ask for it right away instead of letting
         // the schedule run and fail silently.
@@ -241,6 +247,20 @@ class ExportViewModel(
         val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_SMS_RULES_URL, url).apply()
         _uiState.update { it.copy(smsRulesUrl = url, smsRulesUrlError = smsRulesUrlError(url)) }
+    }
+
+    private fun loadCommandUrl() {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val url = prefs.getString(KEY_COMMAND_URL, "") ?: ""
+        _uiState.update { it.copy(commandUrl = url, commandUrlError = smsRulesUrlError(url)) }
+    }
+
+    /** Optional URL polled for export requests from the server; blank disables polling. */
+    fun setCommandUrl(url: String) {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_COMMAND_URL, url).apply()
+        _uiState.update { it.copy(commandUrl = url, commandUrlError = smsRulesUrlError(url)) }
+        ServerCommandWorker.schedule(getApplication(), currentExportConfig())
     }
 
     private fun smsRulesUrlError(url: String): String? {
@@ -660,6 +680,7 @@ class ExportViewModel(
             includeSms = s.includeSms,
             smsOtpMode = s.smsOtpMode,
             smsRulesUrl = s.smsRulesUrl,
+            commandUrl = s.commandUrl,
         )
     }
 
