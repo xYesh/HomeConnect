@@ -346,7 +346,8 @@ Push
  ├─ coverage   — jacocoTestReport + jacocoTestCoverageVerification
  │                → on push to main: generate + commit coverage badge
  │                → upload coverage-html (7d) + coverage-xml (30d)
- └─ build-debug — assembleDebug → (re-sign with STABLE_KEYSTORE_B64 secret when set) → upload debug APK (7d)
+ └─ build-debug — decode KEYSTORE_BASE64 → assembleRelease (signed release) → upload HealthConnectExport-apk (7d)
+                  (job id is historical: it used to build the debug variant)
 
 Tag push (after lint + test + coverage + locale + build-debug):
  └─ build-release
