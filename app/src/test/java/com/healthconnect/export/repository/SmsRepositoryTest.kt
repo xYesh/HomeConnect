@@ -116,6 +116,43 @@ class SmsRepositoryTest {
     }
 
     @Test
+    fun `isOtp recognises the common OTP wordings`() {
+        val otps =
+            listOf(
+                "482913 is your OTP for txn of Rs 499.00 on HDFC Bank Card XX1234. Never share OTP with anyone.",
+                "OTP: 8472 for login to your account. Valid for 10 mins.",
+                "G-482913 is your Google verification code.",
+                "Use 574839 as One Time Password. Do not share.",
+                "Your login code: 8842",
+                "847293 is your 2FA code",
+                "Your security code is 123456",
+            )
+        otps.forEach { assertTrue(it, SmsRepository.isOtp(it)) }
+    }
+
+    @Test
+    fun `isOtp ignores alerts and misses unusual wording`() {
+        val notOtps =
+            listOf(
+                "Rs.499 debited from A/c ...1234 on 01-01-26. Avl Bal Rs 12,345.00",
+                "Your OTP was sent to your registered mobile number.",
+                "Get 20 percent off with code SAVE20 this week!",
+                // Known limit: no OTP keyword in the body, so it is not detected.
+                "Use 8472 to confirm your login",
+            )
+        notOtps.forEach { assertFalse(it, SmsRepository.isOtp(it)) }
+    }
+
+    @Test
+    fun `maskOtp hides every long digit group`() {
+        val body = "482913 is your OTP for txn of Rs 499 on card XX1234. Ref 9001234567. Code 482913"
+        assertEquals(
+            "**** is your OTP for txn of Rs 499 on card XX****. Ref ****. Code ****",
+            SmsRepository.maskOtp(body),
+        )
+    }
+
+    @Test
     fun `CSV carries the daily SMS count`() {
         val record =
             DailyHealthRecord(

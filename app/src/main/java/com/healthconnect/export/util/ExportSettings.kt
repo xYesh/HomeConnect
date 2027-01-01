@@ -6,6 +6,7 @@ import com.healthconnect.export.data.ExportConfig
 import com.healthconnect.export.data.ExportFormat
 import com.healthconnect.export.data.ExportFrequency
 import com.healthconnect.export.data.HealthDataType
+import com.healthconnect.export.data.SmsOtpMode
 
 /**
  * Single reader of the persisted export/webhook settings.
@@ -30,6 +31,7 @@ object ExportSettings {
     const val KEY_SCHEDULE_HOUR = "schedule_hour"
     const val KEY_FREQUENCY = "export_frequency"
     const val KEY_INCLUDE_SMS = "include_sms"
+    const val KEY_SMS_OTP_MODE = "sms_otp_mode"
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -47,6 +49,7 @@ object ExportSettings {
             exportFormat = enumOf(prefs.getString(KEY_EXPORT_FORMAT, null), ExportFormat.entries, ExportFormat.JSON),
             scheduleHour = prefs.getInt(KEY_SCHEDULE_HOUR, -1).takeIf { it in 0..23 },
             includeSms = prefs.getBoolean(KEY_INCLUDE_SMS, false),
+            smsOtpMode = enumOf(prefs.getString(KEY_SMS_OTP_MODE, null), SmsOtpMode.entries, SmsOtpMode.FULL),
         )
     }
 

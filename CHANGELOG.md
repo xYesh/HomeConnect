@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.18] — 2026-01-01
+
+### Added
+- OTP handling on the SMS card: **Mask OTP codes** (OTP messages stay, every 4+ digit group in the body becomes `****`) and **Exclude OTP messages** (OTP messages are dropped). One exclusive mode (`sms_otp_mode`: `FULL` default / `MASK` / `EXCLUDE`), persisted and refreshed by background workers like the SMS switch. Detection is a keyword-plus-code heuristic (OTP, one-time password, verification code, login code, security code, 2FA, passcode + a 4–8 digit code).
+
+---
+
 ## [1.17.1] — 2026-01-01
 
 ### Security

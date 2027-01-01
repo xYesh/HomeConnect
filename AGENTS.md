@@ -67,6 +67,7 @@ MainActivity (ComponentActivity)
 - **Manager classes** (WebhookManager, ScheduleManager): Extracted from ExportViewModel to keep it focused on UI state orchestration. Each manager owns its state flow and persistence.
 - **Export format** (`ExportFormat` in ExportConfig): JSON or CSV; `CsvMapper` keeps header and row columns in sync from one definition. Saving a day removes the counterpart-format file.
 - **Detailed readings**: blood pressure, blood glucose, oxygen saturation, weight, body fat and heart rate carry the raw measurements next to the aggregate (`readings` / `samples` in `DataModels.kt`, filled by the `extract*` functions). Timestamps are ISO-8601 with the record's own offset, `source` is the data-origin package; the lists default to empty so older JSON parses, and only JSON gets them. `HealthConnectRepository.capReadings()` evenly subsamples any list above `MAX_READINGS_PER_DAY` (2000) so a one-sample-per-second device cannot produce a multi-megabyte day file or webhook body. Heart-rate samples are ordered by `Instant`, never by the formatted string — records from different apps carry different offsets.
+- **SMS OTP modes**: `ExportConfig.smsOtpMode` (`FULL`/`MASK`/`EXCLUDE`, pref `sms_otp_mode`); `SmsRepository.isOtp` = keyword (OTP/one-time password/verification code/login code/security code/2FA/passcode) + a standalone 4–8 digit code; `MASK` rewrites every 4+ digit group in a classified message to `****`, `EXCLUDE` skips it. Workers refresh the mode from prefs at run time like `includeSms`.
 - **Retention**: `retentionDays` in settings — `cleanupOldExports()` runs at app start and after each export, deleting files older than the cutoff.
 - **Schedule time of day**: `scheduleHour` in ExportConfig; `DailyExportWorker.schedule()` sets an initial delay until the next occurrence of that hour; `ScheduleManager.rescheduleExport()` re-creates the work silently when the hour changes.
 - **File actions**: History rows share via `FileProvider` (`xml/file_paths.xml` mirrors `getExportDirectory()` paths) and delete with a confirmation dialog; `deleteExport()` removes both JSON and CSV variants of a day.
@@ -239,20 +240,20 @@ Every2HoursWebhookWorker (every 2h)
 
 ## Unit tests
 
-**27 test files (415 tests on `main`):**
+**27 test files (419 tests on `main`):**
 
 | File | Tests | Scope |
 |---|---|---|
 | `ExportViewModelTest` | 47 | ViewModel states: export, webhook, update check, export format, schedule hour, retention, file actions |
 | `WebhookRepositoryTest` | 42 | sendRecords via local HTTP server (success/error/auth/special chars/JSON body) + URL validation + retryability of HTTP codes |
-| `DataModelsSerializationTest` | 45 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
+| `DataModelsSerializationTest` | 46 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: ISO time with the record offset, ordering across zone offsets, 2000-per-day payload cap |
 | `LocalExportRepositoryTest` | 31 | File operations: save (JSON/CSV), list, cleanup, delete both formats, filename format |
 | `HighlightJsonSyntaxTest` | 31 | JSON syntax highlighting: strings, numbers, booleans, null, nested objects, arrays, escaped quotes |
 | `JsonViewerDialogTest` | 2 | Lazy scrolling through 2,000 heart-rate samples and preserving long CSV rows for copying |
 | `DailyExportWorkerTest` | 29 | doWork() (success/no data/permission handling/4xx not retried/exceptions) + schedule() (daily/weekly/manual/cancel, schedule hour) |
 | `HumanReadableMapperTest` | 26 | 8 mapper functions: bodyPosition, specimenSource, sleepStage, exerciseType (every official id), etc. |
-| `SmsRepositoryTest` | 9 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip, `hasAnyData()`, CSV count |
+| `SmsRepositoryTest` | 12 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip, `hasAnyData()`, CSV count, OTP detection/masking |
 | `Every2HoursWebhookWorkerTest` | 20 | doWork (happy path, blank URL, empty day not delivered, permission handling, exceptions) + schedule/cancel |
 | `CsvMapperTest` | 13 | CSV flattening: header/row sync, RFC 4180 escaping, double formatting, missing sections |
 | `LocaleManagerTest` | 12 | localeDisplayName all branches, saveLocale/getSavedLocale |

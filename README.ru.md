@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.17-blue)](CHANGELOG.md)
+[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.18-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Английский](https://img.shields.io/badge/README-English-blue)](README.md)
 
@@ -18,7 +18,7 @@ HomeConnect — форк [kas-cor/healthconnect-export](https://github.com/xYesh
 ## Возможности ✨
 
 - **Ежедневный экспорт** — один день = один JSON-файл (`health_YYYY-MM-DD.json`)
-- **Экспорт SMS** — переключатель на вкладке «Экспорт» добавляет все SMS выбранных дней в тот же файл (`sms`: отправитель, текст, время в ISO, тип); они уходят на webhook вместе с данными здоровья. При включении запрашивается разрешение `READ_SMS`
+- **Экспорт SMS** — переключатель на вкладке «Экспорт» добавляет все SMS выбранных дней в тот же файл (`sms`: отправитель, текст, время в ISO, тип); они уходят на webhook вместе с данными здоровья. При включении запрашивается разрешение `READ_SMS`; OTP-сообщения можно маскировать или исключать (см. раздел SMS)
 - **Локальное хранение** — файлы сохраняются на устройстве (внешняя директория)
 - **Экспорт по расписанию** — ежедневно или еженедельно через WorkManager
 - **Webhook доставка** — POST JSON по URL (с опциональным Bearer-токеном, повтор при ошибке)
@@ -108,7 +108,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Тестирование 🧪
 
 ```bash
-# Запустить все модульные тесты (415)
+# Запустить все модульные тесты (419)
 ./gradlew testDebugUnitTest
 
 # Отчёт покрытия + проверка порогов
@@ -116,14 +116,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Открыть: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Наборы тестов (всего 415):**
+**Наборы тестов (всего 419):**
 
 | Файл | Тестов | Что проверяет |
 |---|---|---|
 | `ExportViewModelTest` | 47 | Состояния ViewModel: экспорт, webhook, проверка обновлений, формат, час расписания, retention, действия с файлами |
 | `WebhookRepositoryTest` | 42 | sendRecords через локальный HTTP-сервер (успех/ошибка/авторизация/спецсимволы/JSON-тело) + валидация URL + retry-политика по HTTP-кодам |
-| `DataModelsSerializationTest` | 45 | Roundtrip-сериализация: DailyHealthRecord, ExportConfig (включая формат/час), enum-ы, SpeedData, sourceDisplayName, `hasAnyData()`, детальные измерения |
-| `SmsRepositoryTest` | 9 | Экспорт SMS: имена типов сообщений, ISO-время и разбиение по дням, `attach` выключен/нет разрешения, JSON-roundtrip секции `sms` и `hasAnyData()` |
+| `DataModelsSerializationTest` | 46 | Roundtrip-сериализация: DailyHealthRecord, ExportConfig (включая формат/час), enum-ы, SpeedData, sourceDisplayName, `hasAnyData()`, детальные измерения |
+| `SmsRepositoryTest` | 12 | Экспорт SMS: имена типов сообщений, ISO-время и разбиение по дням, `attach` выключен/нет разрешения, JSON-roundtrip секции `sms` и `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Детальные измерения: формат времени и смещение, порядок при разных зонах, лимит 2000 замеров в сутки |
 | `LocalExportRepositoryTest` | 31 | Файловые операции: сохранение (JSON/CSV), список, очистка, удаление обоих форматов, формат имени |
 | `HighlightJsonSyntaxTest` | 31 | Подсветка синтаксиса JSON: строки, числа, boolean, null, вложенные объекты, массивы, экранированные кавычки |
@@ -317,6 +317,10 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
 - `type` — `inbox`, `sent`, `draft`, `outbox`, `failed`, `queued` или `unknown`
 - секция отсутствует в дни без SMS, а также если переключатель выключен или нет разрешения
 - в CSV остаётся только суточный счётчик (`sms_total_messages`)
+- обработка OTP (`include_sms` + настройка `sms_otp_mode`, два переключателя в карточке SMS):
+  - **Маскировать OTP-коды** — сообщение остаётся, все группы из 4+ цифр в тексте заменяются на `****` (скрыт и сам код, и его длина)
+  - **Исключать OTP-сообщения** — OTP-сообщения не попадают в экспорт вовсе (единственный режим, гарантирующий, что текст OTP не покинет телефон)
+  - определение OTP приблизительное: слово OTP / «одноразовый пароль» / «код подтверждения» / «код входа» / «код безопасности» / 2FA / passcode **и** отдельный код из 4–8 цифр. Сообщения без такой формулировки не определяются, режимы взаимоисключающие
 
 ## Расписание ⏰
 

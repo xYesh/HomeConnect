@@ -336,6 +336,19 @@ class DataModelsSerializationTest {
         assertEquals(setOf(HealthDataType.STEPS), restored.enabledTypes)
     }
 
+    @Test
+    fun `ExportConfig smsOtpMode defaults to FULL and roundtrips`() {
+        val config =
+            ExportConfig(
+                enabledTypes = setOf(HealthDataType.STEPS),
+                frequency = ExportFrequency.DAILY,
+                smsOtpMode = SmsOtpMode.EXCLUDE,
+            )
+        assertEquals(SmsOtpMode.EXCLUDE, json.decodeFromString<ExportConfig>(json.encodeToString(config)).smsOtpMode)
+        val minimal = json.decodeFromString<ExportConfig>("""{"enabledTypes": ["STEPS"], "frequency": "DAILY"}""")
+        assertEquals(SmsOtpMode.FULL, minimal.smsOtpMode)
+    }
+
     // =============================================
     // ExportFrequency serialization
     // =============================================

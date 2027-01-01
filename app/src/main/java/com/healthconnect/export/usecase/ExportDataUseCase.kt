@@ -131,6 +131,7 @@ class ExportDataUseCase(
                         startDate,
                         endDate,
                         config.includeSms,
+                        config.smsOtpMode,
                     )
                 // Emit collected page progress (copy outside synchronized to avoid emit inside critical section)
                 val progressSnapshot = synchronized(readProgress) { readProgress.toList() }

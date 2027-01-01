@@ -17,12 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.healthconnect.export.R
+import com.healthconnect.export.data.SmsOtpMode
 
-/** Toggle for including the phone's SMS messages in the daily export. */
+/** Toggle for including the phone's SMS messages, plus what to do with OTP messages. */
 @Composable
 fun SmsCard(
     includeSms: Boolean,
+    otpMode: SmsOtpMode,
     onToggle: (Boolean) -> Unit,
+    onOtpModeChange: (SmsOtpMode) -> Unit,
 ) {
     MaterialCard {
         Column {
@@ -44,6 +47,50 @@ fun SmsCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Switch(checked = includeSms, onCheckedChange = onToggle)
             }
+            Spacer(modifier = Modifier.height(4.dp))
+            OtpModeRow(
+                label = stringResource(R.string.sms_mask_otp),
+                checked = otpMode == SmsOtpMode.MASK,
+                enabled = includeSms,
+                onCheckedChange = { on -> onOtpModeChange(if (on) SmsOtpMode.MASK else SmsOtpMode.FULL) },
+            )
+            OtpModeRow(
+                label = stringResource(R.string.sms_exclude_otp),
+                checked = otpMode == SmsOtpMode.EXCLUDE,
+                enabled = includeSms,
+                onCheckedChange = { on -> onOtpModeChange(if (on) SmsOtpMode.EXCLUDE else SmsOtpMode.FULL) },
+            )
+            Text(
+                text = stringResource(R.string.sms_otp_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    }
+}
+
+@Composable
+private fun OtpModeRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color =
+                if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                },
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }

@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Version](https://img.shields.io/badge/version-1.17-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.18-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Russian](https://img.shields.io/badge/README-Russian-blue)](README.ru.md)
 
@@ -18,7 +18,7 @@ HomeConnect is a fork of [kas-cor/healthconnect-export](https://github.com/xYesh
 ## Features ✨
 
 - **Daily export** — one day = one JSON file (`health_YYYY-MM-DD.json`)
-- **SMS export** — opt-in switch on the Export tab adds every SMS of the selected days to the same daily file (`sms`: sender, body, ISO time, type); it is delivered to the webhook together with the health data, and asks for the `READ_SMS` permission when switched on
+- **SMS export** — opt-in switch on the Export tab adds every SMS of the selected days to the same daily file (`sms`: sender, body, ISO time, type); it is delivered to the webhook together with the health data, and asks for the `READ_SMS` permission when switched on; OTP messages can be masked or excluded (see the SMS section)
 - **Local storage** — files saved on device (external files dir)
 - **Scheduled export** — daily or weekly via WorkManager
 - **Webhook delivery** — POST JSON to a URL (with optional Bearer auth, retry on failure)
@@ -108,7 +108,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Testing 🧪
 
 ```bash
-# Run all unit tests (415 tests)
+# Run all unit tests (419 tests)
 ./gradlew testDebugUnitTest
 
 # Coverage report + gate check
@@ -116,14 +116,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Open: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Test suites (415 total):**
+**Test suites (419 total):**
 
 | File | Tests | Scope |
 |---|---|---|
 | `ExportViewModelTest` | 47 | ViewModel states: export, webhook, update check, export format, schedule hour, retention, file actions |
 | `WebhookRepositoryTest` | 42 | sendRecords via local HTTP server (success/error/auth/special chars/JSON body) + URL validation + retryability of HTTP codes |
-| `DataModelsSerializationTest` | 45 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
-| `SmsRepositoryTest` | 9 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip and `hasAnyData()` |
+| `DataModelsSerializationTest` | 46 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
+| `SmsRepositoryTest` | 12 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip and `hasAnyData()` |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: timestamp format/offset, ordering across zone offsets, 2000-per-day payload cap |
 | `LocalExportRepositoryTest` | 31 | File operations: save (JSON/CSV), list, cleanup, delete both formats, filename format |
 | `HighlightJsonSyntaxTest` | 31 | JSON syntax highlighting: strings, numbers, booleans, null, nested objects, arrays, escaped quotes |
@@ -317,6 +317,10 @@ When SMS export is on, the day's record carries that day's messages:
 - `type` — `inbox`, `sent`, `draft`, `outbox`, `failed`, `queued` or `unknown`
 - the section is absent on days without SMS and when the switch or the permission is missing
 - CSV keeps only the daily count (`sms_total_messages`)
+- OTP handling (`include_sms` + `sms_otp_mode` pref, two switches on the SMS card):
+  - **Mask OTP codes** — an OTP message stays, every run of 4+ digits in its body becomes `****` (the whole code is hidden, also its length)
+  - **Exclude OTP messages** — OTP messages are left out of the export entirely (the only mode that guarantees no OTP text leaves the phone)
+  - OTP detection is a heuristic: OTP / one-time password / verification code / login code / security code / 2FA / passcode wording **plus** a standalone 4–8 digit code. Messages without that wording are not detected, and the modes are mutually exclusive
 
 ## Scheduling ⏰
 

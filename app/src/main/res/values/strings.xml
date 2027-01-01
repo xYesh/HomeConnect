@@ -40,6 +40,9 @@
     <string name="sms_permission_required">Allow SMS access to export messages</string>
     <string name="sms_permission_granted">SMS access granted</string>
     <string name="sms_permission_denied">SMS access denied — SMS export is off</string>
+    <string name="sms_mask_otp">Mask OTP codes</string>
+    <string name="sms_exclude_otp">Exclude OTP messages</string>
+    <string name="sms_otp_hint">OTP detection is best-effort: OTP/verification-code wording plus a 4–8 digit code. Masking replaces the digits with ****; excluding drops the message.</string>
 
     <!-- Data Types -->
     <string name="data_types">Data Types</string>

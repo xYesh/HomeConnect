@@ -386,7 +386,9 @@ private fun ExportHomeContent(
         item {
             SmsCard(
                 includeSms = uiState.includeSms,
+                otpMode = uiState.smsOtpMode,
                 onToggle = viewModel::setIncludeSms,
+                onOtpModeChange = viewModel::setSmsOtpMode,
             )
         }
         item {

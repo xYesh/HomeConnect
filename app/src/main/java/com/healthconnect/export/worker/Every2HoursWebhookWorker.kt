@@ -98,6 +98,7 @@ class Every2HoursWebhookWorker(
                             today,
                             today,
                             config.includeSms,
+                            config.smsOtpMode,
                         ).filter { it.hasAnyData() }
 
                 if (records.isEmpty()) {
@@ -138,7 +139,7 @@ class Every2HoursWebhookWorker(
             } ?: return ExportSettings.loadConfig(applicationContext)
 
         val persisted = ExportSettings.loadConfig(applicationContext)
-        val current = fromInput.copy(includeSms = persisted.includeSms)
+        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(

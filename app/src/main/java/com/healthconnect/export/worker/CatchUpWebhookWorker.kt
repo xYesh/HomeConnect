@@ -84,6 +84,7 @@ class CatchUpWebhookWorker(
                             start,
                             today,
                             config.includeSms,
+                            config.smsOtpMode,
                         ).filter { it.hasAnyData() }
 
                 if (records.isEmpty()) {

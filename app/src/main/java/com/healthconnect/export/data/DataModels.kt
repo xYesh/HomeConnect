@@ -300,6 +300,17 @@ data class SmsMessage(
     @SerialName("type") val type: String,
 )
 
+/** What happens to one-time-password messages when SMS are exported. */
+@Serializable
+enum class SmsOtpMode {
+    /** Export every message with its body unchanged. */
+    FULL,
+    /** Keep OTP messages; the digit groups of the body become `****`. */
+    MASK,
+    /** Leave OTP messages out of the export entirely. */
+    EXCLUDE,
+}
+
 @Serializable
 data class SmsData(
     @SerialName("total_messages") val totalMessages: Int,
@@ -380,6 +391,7 @@ data class ExportConfig(
     val scheduleHour: Int? = null,
     /** Include the day's SMS messages (`sms` section) next to the health data. */
     val includeSms: Boolean = false,
+    val smsOtpMode: SmsOtpMode = SmsOtpMode.FULL,
 )
 
 @Serializable

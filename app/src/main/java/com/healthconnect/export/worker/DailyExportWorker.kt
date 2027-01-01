@@ -154,6 +154,7 @@ class DailyExportWorker(
                         startDate,
                         endDate,
                         config.includeSms,
+                        config.smsOtpMode,
                     )
 
                 // The repository pre-seeds every day of the window, so "empty" means
@@ -211,7 +212,7 @@ class DailyExportWorker(
             )
         // The SMS switch is likewise read at run time: a job enqueued before the
         // switch was turned on must still export SMS (and vice versa).
-        val current = base.copy(includeSms = persisted.includeSms)
+        val current = base.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(

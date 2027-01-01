@@ -43,6 +43,7 @@ data class ExportUiState(
     val scheduleStatus: ScheduleStatus = ScheduleStatus.NotScheduled,
     val selectedTypes: Set<HealthDataType> = HealthDataType.entries.toSet(),
     val includeSms: Boolean = false,
+    val smsOtpMode: SmsOtpMode = SmsOtpMode.FULL,
     val dateRangePreset: DateRangePreset = DateRangePreset.NONE,
     val startDate: LocalDate = LocalDate.now().minusDays(7),
     val endDate: LocalDate = LocalDate.now(),
@@ -139,6 +140,7 @@ class ExportViewModel(
         private const val KEY_SCHEDULE_HOUR = "schedule_hour"
         private const val KEY_RETENTION_DAYS = "retention_days"
         private const val KEY_INCLUDE_SMS = "include_sms"
+        private const val KEY_SMS_OTP_MODE = "sms_otp_mode"
     }
 
     // Helper to get localized strings from resources
@@ -161,6 +163,7 @@ class ExportViewModel(
         loadRetentionDays()
         loadFrequency()
         loadIncludeSms()
+        loadSmsOtpMode()
         refreshDeliveryStatus()
         // A stale delivery pipeline must not wait for the next watchdog alarm:
         // the user is here now, so fill the gap right away.
@@ -207,6 +210,20 @@ class ExportViewModel(
     private fun loadIncludeSms() {
         val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _uiState.update { it.copy(includeSms = prefs.getBoolean(KEY_INCLUDE_SMS, false)) }
+    }
+
+    private fun loadSmsOtpMode() {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_SMS_OTP_MODE, null)
+        val mode = SmsOtpMode.entries.firstOrNull { it.name == saved } ?: SmsOtpMode.FULL
+        _uiState.update { it.copy(smsOtpMode = mode) }
+    }
+
+    /** FULL, MASK or EXCLUDE — one exclusive choice, so no contradictory switches. */
+    fun setSmsOtpMode(mode: SmsOtpMode) {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_SMS_OTP_MODE, mode.name).apply()
+        _uiState.update { it.copy(smsOtpMode = mode) }
     }
 
     /**
@@ -612,6 +629,7 @@ class ExportViewModel(
             exportFormat = s.exportFormat,
             scheduleHour = s.scheduleHour,
             includeSms = s.includeSms,
+            smsOtpMode = s.smsOtpMode,
         )
     }
 
