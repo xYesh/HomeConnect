@@ -218,7 +218,7 @@ class DailyExportWorker(
             )
         // The SMS switch is likewise read at run time: a job enqueued before the
         // switch was turned on must still export SMS (and vice versa).
-        val current = base.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl)
+        val current = base.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl, frequentWebhookMinutes = persisted.frequentWebhookMinutes)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(

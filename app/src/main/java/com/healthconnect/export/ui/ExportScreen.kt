@@ -562,6 +562,8 @@ private fun ScheduleContent(
                 autoSendWebhookEvery2Hours = uiState.autoSendWebhookEvery2Hours,
                 webhookUrl = uiState.webhookUrl,
                 onAutoSendEvery2HoursChange = viewModel::setAutoSendWebhookEvery2Hours,
+                frequentWebhookMinutes = uiState.frequentWebhookMinutes,
+                onFrequentWebhookMinutesChange = viewModel::setFrequentWebhookMinutes,
                 scheduleHour = uiState.scheduleHour,
                 onScheduleHourChange = viewModel::setScheduleHour,
                 lastAttemptAt = uiState.lastDeliveryAttemptAt,

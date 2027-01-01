@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Version](https://img.shields.io/badge/version-1.20-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.21-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Russian](https://img.shields.io/badge/README-Russian-blue)](README.ru.md)
 
@@ -23,7 +23,7 @@ HomeConnect is a fork of [kas-cor/healthconnect-export](https://github.com/xYesh
 - **Scheduled export** — daily or weekly via WorkManager
 - **Webhook delivery** — POST JSON to a URL (with optional Bearer auth, retry on failure)
 - **Webhook test** — test connectivity with today's data directly from UI
-- **Every-2-hours webhook** — send current day's data to webhook every 2 hours (no local save)
+- **Frequent webhook sync** — send current day's data to the webhook on a chosen interval (15 min / 30 min / 1 h / 2 h / 6 h, no local save)
 - **Reliable background delivery** — Health Connect background-read permission (required on Android 14+), boot receiver, a Doze-proof watchdog alarm and an automatic catch-up of days missed while the app was idle (filled immediately when the app is opened, otherwise by the watchdog alarm), a delivery log in the Schedule tab and a notification when delivery breaks
 - **20 data types** — steps, heart rate, sleep, calories, exercise, nutrition, speed, and more
 - **Detailed readings** — blood pressure, blood glucose, oxygen saturation, weight, body fat and heart rate carry the individual measurements next to the daily aggregate (`readings` / `samples`, JSON only, capped at 2000 per type per day)
@@ -56,7 +56,7 @@ MainActivity → ExportScreen (Compose) → ExportViewModel
   ├─ LocalExportRepository     — save/read/delete JSON files
   ├─ WebhookRepository         — POST with retry
   ├─ DailyExportWorker         — scheduled background export (daily/weekly)
-  ├─ Every2HoursWebhookWorker  — periodic webhook-only export (every 2 hours)
+  ├─ Every2HoursWebhookWorker  — periodic webhook-only export (interval from frequent_webhook_minutes)
   ├─ CatchUpWebhookWorker      — one-shot delivery of the days missed while idle
   └─ DeliveryWatchdog          — watchdog alarm + boot receiver for the pipeline
 ```
@@ -356,7 +356,7 @@ With a "Command URL" set (Integrations tab), the app polls it about every 30 min
 ## Scheduling ⏰
 
 - **Manual**, **Daily** (24h), or **Weekly** (168h)
-- **Every 2 hours** — optional webhook-only sending of current day's data (checkbox in Schedule section)
+- **Frequent webhook sync** — optional webhook-only sending of current day's data; interval picker 15 min / 30 min / 1 h / 2 h / 6 h (checkbox in the Schedule section; WorkManager minimum is 15 min, Doze may stretch it)
 - Default: Daily (auto-enabled at startup)
 - Uses WorkManager `PeriodicWorkRequest` **without** a battery constraint (exports are cheap; the low-battery gate silently blocked them)
 - **Watchdog:** an inexact alarm that is allowed to fire during Doze (`setAndAllowWhileIdle`) re-enqueues the periodic jobs and queues a one-shot catch-up

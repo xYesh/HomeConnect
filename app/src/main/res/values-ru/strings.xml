@@ -216,11 +216,17 @@
     <string name="export_progress_page">%1$s  •  стр. %2$d</string>
     <string name="export_progress_saving">Сохранение %s…</string>
 
-    <!-- Every 2 Hours Webhook -->
-    <string name="every_2_hours_webhook">Отправлять каждые 2 часа (только webhook)</string>
+    <!-- Frequent webhook sync -->
+    <string name="every_2_hours_webhook">Периодически отправлять данные за сегодня на webhook</string>
     <string name="enter_url_first_every_2h">Сначала введите URL вебхука</string>
-    <string name="every_2_hours_enabled">Отправка каждые 2 часа включена</string>
-    <string name="every_2_hours_disabled">Отправка каждые 2 часа отключена</string>
+    <string name="every_2_hours_enabled">Частая отправка на webhook включена</string>
+    <string name="every_2_hours_disabled">Частая отправка на webhook отключена</string>
+    <string name="frequent_interval_15">15 мин</string>
+    <string name="frequent_interval_30">30 мин</string>
+    <string name="frequent_interval_60">1 ч</string>
+    <string name="frequent_interval_120">2 ч</string>
+    <string name="frequent_interval_360">6 ч</string>
+    <string name="frequent_interval_hint">Интервал синхронизации. Минимум Android для фоновой работы — 15 минут; в режиме Doze система может его увеличить.</string>
 
     <!-- Webhook test -->
     <string name="webhook_test">Тест вебхука</string>

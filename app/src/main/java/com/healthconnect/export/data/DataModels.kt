@@ -426,6 +426,8 @@ data class ExportConfig(
     val webhookAuthToken: String = "",
     val autoSendWebhook: Boolean = false,
     val autoSendWebhookEvery2Hours: Boolean = false,
+    /** Repeat interval of the frequent webhook sync in minutes (15–1440; WorkManager's floor is 15). */
+    val frequentWebhookMinutes: Int = 120,
     val outputDirectory: String = "HealthConnectExport",
     val selectedSourcePackage: String? = null,
     val exportFormat: ExportFormat = ExportFormat.JSON,

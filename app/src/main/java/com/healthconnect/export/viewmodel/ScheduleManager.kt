@@ -48,6 +48,7 @@ class ScheduleManager(
             webhookAuthToken = state.webhookAuthToken,
             autoSendWebhook = state.autoSendWebhook,
             autoSendWebhookEvery2Hours = state.autoSendWebhookEvery2Hours,
+            frequentWebhookMinutes = state.frequentWebhookMinutes,
             selectedSourcePackage = state.selectedSourcePackage,
             exportFormat = state.exportFormat,
             scheduleHour = state.scheduleHour,

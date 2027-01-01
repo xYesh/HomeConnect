@@ -57,6 +57,7 @@ data class ExportUiState(
     val webhookAuthToken: String = "",
     val autoSendWebhook: Boolean = false,
     val autoSendWebhookEvery2Hours: Boolean = false,
+    val frequentWebhookMinutes: Int = 120,
     val webhookUrlError: String? = null,
     val message: String? = null,
     /** True while the SMS permission dialog should be shown. */
@@ -674,6 +675,7 @@ class ExportViewModel(
             webhookAuthToken = s.webhookAuthToken,
             autoSendWebhook = s.autoSendWebhook,
             autoSendWebhookEvery2Hours = s.autoSendWebhookEvery2Hours,
+            frequentWebhookMinutes = s.frequentWebhookMinutes,
             selectedSourcePackage = s.selectedSourcePackage,
             exportFormat = s.exportFormat,
             scheduleHour = s.scheduleHour,
@@ -700,6 +702,11 @@ class ExportViewModel(
     fun setAutoSendWebhookEvery2Hours(enabled: Boolean) {
         webhookManager.setAutoSendWebhookEvery2Hours(enabled)
         if (enabled) warnIfBackgroundReadMissing()
+    }
+
+    /** Repeat interval (minutes) of the frequent webhook sync; clamped to 15–1440 (WorkManager floor). */
+    fun setFrequentWebhookMinutes(minutes: Int) {
+        webhookManager.setFrequentWebhookMinutes(minutes)
     }
 
     fun scheduleExport() {

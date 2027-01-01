@@ -46,10 +46,13 @@ class Every2HoursWebhookWorker(
                     KEY_CONFIG to json.encodeToString(config),
                 )
 
+            // WorkManager's floor for periodic work is 15 minutes; the interval is
+            // user-configurable via `frequentWebhookMinutes` (pref of the same name).
+            val intervalMinutes = config.frequentWebhookMinutes.coerceIn(15, 1440).toLong()
             val request =
                 PeriodicWorkRequestBuilder<Every2HoursWebhookWorker>(
-                    2,
-                    TimeUnit.HOURS,
+                    intervalMinutes,
+                    TimeUnit.MINUTES,
                 ).setInputData(inputData)
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
                     .build()
@@ -142,7 +145,7 @@ class Every2HoursWebhookWorker(
             } ?: return ExportSettings.loadConfig(applicationContext)
 
         val persisted = ExportSettings.loadConfig(applicationContext)
-        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl)
+        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl, frequentWebhookMinutes = persisted.frequentWebhookMinutes)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(

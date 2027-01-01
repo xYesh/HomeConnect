@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.21] — 2027-01-01
+
+### Added
+- Configurable frequent webhook sync: the "sync periodically" checkbox now has an interval picker (15 min / 30 min / 1 h / 2 h / 6 h), persisted as `frequent_webhook_minutes` and carried in `ExportConfig.frequentWebhookMinutes` (default 120). The periodic worker is re-scheduled with the chosen interval (`PeriodicWorkRequest` in minutes, clamped to 15–1440 — WorkManager's minimum for periodic work is 15 minutes). The checkbox label and toast now read "frequent webhook sync" instead of "every 2 hours".
+
+---
+
 ## [1.20] — 2027-01-01
 
 ### Added

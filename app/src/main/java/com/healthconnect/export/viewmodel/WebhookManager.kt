@@ -38,6 +38,11 @@ class WebhookManager(
         private const val KEY_WEBHOOK_TOKEN = "webhook_auth_token"
         private const val KEY_AUTO_SEND_WEBHOOK = "auto_send_webhook"
         private const val KEY_AUTO_SEND_WEBHOOK_EVERY_2_HOURS = "auto_send_webhook_every_2_hours"
+        private const val KEY_FREQUENT_WEBHOOK_MINUTES = "frequent_webhook_minutes"
+
+        /** WorkManager refuses periodic work shorter than 15 minutes. */
+        const val MIN_FREQUENT_MINUTES = 15
+        const val MAX_FREQUENT_MINUTES = 1440
     }
 
     // ------------------------------------------------------------------
@@ -67,6 +72,9 @@ class WebhookManager(
                     webhookAuthToken = token,
                     autoSendWebhook = autoSend,
                     autoSendWebhookEvery2Hours = autoSend2h,
+                    frequentWebhookMinutes =
+                        prefs.getInt(KEY_FREQUENT_WEBHOOK_MINUTES, 120)
+                            .coerceIn(MIN_FREQUENT_MINUTES, MAX_FREQUENT_MINUTES),
                     webhookUrlError = error,
                 )
             }
@@ -94,6 +102,14 @@ class WebhookManager(
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_AUTO_SEND_WEBHOOK, enabled)
+            .apply()
+    }
+
+    private fun saveFrequentWebhookMinutes(minutes: Int) {
+        application
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_FREQUENT_WEBHOOK_MINUTES, minutes)
             .apply()
     }
 
@@ -147,6 +163,7 @@ class WebhookManager(
                 webhookAuthToken = state.webhookAuthToken,
                 autoSendWebhook = state.autoSendWebhook,
                 autoSendWebhookEvery2Hours = enabled,
+                frequentWebhookMinutes = state.frequentWebhookMinutes,
                 selectedSourcePackage = state.selectedSourcePackage,
                 includeSms = state.includeSms,
                 smsOtpMode = state.smsOtpMode,
@@ -163,6 +180,31 @@ class WebhookManager(
                 it.copy(message = application.getString(R.string.every_2_hours_disabled))
             }
         }
+    }
+
+    /** Changes the repeat interval of the frequent sync and re-schedules it if it is on. */
+    fun setFrequentWebhookMinutes(minutes: Int) {
+        val clamped = minutes.coerceIn(MIN_FREQUENT_MINUTES, MAX_FREQUENT_MINUTES)
+        val state = _uiState.value
+        _uiState.update { it.copy(frequentWebhookMinutes = clamped) }
+        saveFrequentWebhookMinutes(clamped)
+        if (!state.autoSendWebhookEvery2Hours || state.webhookUrl.isBlank()) return
+        val config =
+            ExportConfig(
+                enabledTypes = state.selectedTypes,
+                frequency = state.frequency,
+                webhookUrl = state.webhookUrl,
+                webhookAuthToken = state.webhookAuthToken,
+                autoSendWebhook = state.autoSendWebhook,
+                autoSendWebhookEvery2Hours = true,
+                frequentWebhookMinutes = clamped,
+                selectedSourcePackage = state.selectedSourcePackage,
+                includeSms = state.includeSms,
+                smsOtpMode = state.smsOtpMode,
+                smsRulesUrl = state.smsRulesUrl,
+                commandUrl = state.commandUrl,
+            )
+        DailyExportWorker.scheduleEvery2HoursWebhook(application, config)
     }
 
     // ------------------------------------------------------------------

@@ -25,6 +25,7 @@ object ExportSettings {
     const val KEY_WEBHOOK_TOKEN = "webhook_auth_token"
     const val KEY_AUTO_SEND_WEBHOOK = "auto_send_webhook"
     const val KEY_AUTO_SEND_WEBHOOK_EVERY_2_HOURS = "auto_send_webhook_every_2_hours"
+    const val KEY_FREQUENT_WEBHOOK_MINUTES = "frequent_webhook_minutes"
     const val KEY_SELECTED_TYPES = "selected_types"
     const val KEY_SOURCE_PACKAGE = "selected_source_package"
     const val KEY_EXPORT_FORMAT = "export_format"
@@ -47,6 +48,7 @@ object ExportSettings {
             webhookAuthToken = prefs.getString(KEY_WEBHOOK_TOKEN, "") ?: "",
             autoSendWebhook = prefs.getBoolean(KEY_AUTO_SEND_WEBHOOK, false),
             autoSendWebhookEvery2Hours = prefs.getBoolean(KEY_AUTO_SEND_WEBHOOK_EVERY_2_HOURS, false),
+            frequentWebhookMinutes = prefs.getInt(KEY_FREQUENT_WEBHOOK_MINUTES, 120).coerceIn(15, 1440),
             selectedSourcePackage = prefs.getString(KEY_SOURCE_PACKAGE, null),
             exportFormat = enumOf(prefs.getString(KEY_EXPORT_FORMAT, null), ExportFormat.entries, ExportFormat.JSON),
             scheduleHour = prefs.getInt(KEY_SCHEDULE_HOUR, -1).takeIf { it in 0..23 },

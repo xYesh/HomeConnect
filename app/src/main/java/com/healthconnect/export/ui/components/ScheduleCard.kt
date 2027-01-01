@@ -1,5 +1,7 @@
 package com.healthconnect.export.ui.components
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -24,6 +27,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +53,8 @@ fun ScheduleCard(
     autoSendWebhookEvery2Hours: Boolean = false,
     webhookUrl: String = "",
     onAutoSendEvery2HoursChange: (Boolean) -> Unit = {},
+    frequentWebhookMinutes: Int = 120,
+    onFrequentWebhookMinutesChange: (Int) -> Unit = {},
     scheduleHour: Int? = null,
     onScheduleHourChange: (Int?) -> Unit = {},
     lastAttemptAt: Long? = null,
@@ -145,6 +151,28 @@ fun ScheduleCard(
                         },
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (autoSendWebhookEvery2Hours && webhookUrl.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                ) {
+                    listOf(15, 30, 60, 120, 360).forEach { minutes ->
+                        FilterChip(
+                            selected = frequentWebhookMinutes == minutes,
+                            onClick = { onFrequentWebhookMinutesChange(minutes) },
+                            label = { Text(frequentIntervalLabel(minutes)) },
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.frequent_interval_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -294,3 +322,13 @@ private fun ScheduleHourDropdown(
         }
     }
 }
+
+@Composable
+private fun frequentIntervalLabel(minutes: Int): String =
+    when (minutes) {
+        15 -> stringResource(R.string.frequent_interval_15)
+        30 -> stringResource(R.string.frequent_interval_30)
+        60 -> stringResource(R.string.frequent_interval_60)
+        120 -> stringResource(R.string.frequent_interval_120)
+        else -> stringResource(R.string.frequent_interval_360)
+    }

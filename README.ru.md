@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.20-blue)](CHANGELOG.md)
+[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.21-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Английский](https://img.shields.io/badge/README-English-blue)](README.md)
 
@@ -23,7 +23,7 @@ HomeConnect — форк [kas-cor/healthconnect-export](https://github.com/xYesh
 - **Экспорт по расписанию** — ежедневно или еженедельно через WorkManager
 - **Webhook доставка** — POST JSON по URL (с опциональным Bearer-токеном, повтор при ошибке)
 - **Тест вебхука** — проверка соединения с данными за сегодня прямо из UI
-- **Webhook каждые 2 часа** — отправка данных за сегодня на webhook каждые 2 часа (без локального сохранения)
+- **Частая отправка на webhook** — отправка данных за сегодня на webhook с выбранным интервалом (15 мин / 30 мин / 1 ч / 2 ч / 6 ч, без локального сохранения)
 - **Надёжная фоновая выгрузка** — разрешение Health Connect на фоновое чтение (обязательно на Android 14+), ресивер загрузки, будильник-watchdog, работающий в Doze, автоматическая догоняющая выгрузка пропущенных дней (сразу при открытии приложения, иначе — по будильнику watchdog), журнал выгрузок во вкладке «Расписание» и уведомление, если доставка сломалась
 - **20 типов данных** — шаги, пульс, сон, калории, тренировки, питание, скорость и другие
 - **Детальные измерения** — давление, глюкоза, сатурация, вес, процент жира и пульс содержат отдельные замеры рядом с суточным агрегатом (`readings` / `samples`, только JSON, не более 2000 на тип в сутки)
@@ -56,7 +56,7 @@ MainActivity → ExportScreen (Compose) → ExportViewModel
   ├─ LocalExportRepository     — сохранение/чтение/удаление JSON-файлов
   ├─ WebhookRepository         — POST с повторной попыткой
   ├─ DailyExportWorker         — фоновый экспорт по расписанию (ежедневно/еженедельно)
-  ├─ Every2HoursWebhookWorker  — периодическая webhook-отправка (каждые 2 часа)
+  ├─ Every2HoursWebhookWorker  — периодическая webhook-отправка (интервал из frequent_webhook_minutes)
   ├─ CatchUpWebhookWorker      — разовая выгрузка пропущенных дней
   └─ DeliveryWatchdog          — будильник-watchdog + ресивер загрузки
 ```
@@ -356,7 +356,7 @@ git tag "${TAG:?Укажите новую версию в TAG в формате 
 ## Расписание ⏰
 
 - **Вручную**, **Ежедневно** (24ч) или **Еженедельно** (168ч)
-- **Каждые 2 часа** — опциональная webhook-отправка данных за сегодня (чекбокс в разделе Расписание)
+- **Частая отправка на webhook** — опциональная webhook-отправка данных за сегодня; выбор интервала 15 мин / 30 мин / 1 ч / 2 ч / 6 ч (чекбокс в разделе «Расписание»; минимум WorkManager — 15 мин, Doze может увеличить интервал)
 - По умолчанию: **Ежедневно** (автовключение при запуске)
 - Использует WorkManager `PeriodicWorkRequest` **без** ограничения battery-not-low (экспорт дешёвый, а проверка заряда молча блокировала выгрузку)
 - **Watchdog:** неточный будильник, которому разрешено срабатывать в Doze (`setAndAllowWhileIdle`), заново ставит периодические задачи и запускает разовую догоняющую выгрузку
