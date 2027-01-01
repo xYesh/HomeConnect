@@ -16,8 +16,8 @@ android {
         applicationId = "com.yesh.homeconnect"
         minSdk = 28
         targetSdk = 37
-        versionCode = 21
-        versionName = "1.17"
+        versionCode = 22
+        versionName = "1.17.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -47,7 +47,9 @@ android {
 
     buildTypes {
         debug {
-            isDebuggable = true
+            // The debug-signed APK is the one sideloaded for daily use: a debuggable
+            // build lets `adb run-as` read the app's prefs (webhook token) and exports.
+            isDebuggable = false
             enableUnitTestCoverage = true
         }
         release {

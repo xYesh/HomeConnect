@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.17.1] — 2026-01-01
+
+### Security
+- `android:allowBackup="false"`: the Android auto-backup no longer uploads the app's SharedPreferences (webhook URL and Bearer token) or fallback export files.
+- The debug-signed APK is built with `debuggable=false`, so `adb run-as` cannot read app data (webhook token, exported health/SMS JSON).
+
+---
+
 ## [1.17] — 2026-01-01
 
 ### Removed
