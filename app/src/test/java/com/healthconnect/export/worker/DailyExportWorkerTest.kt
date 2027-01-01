@@ -753,7 +753,8 @@ class DailyExportWorkerTest {
                 eq(config.webhookUrl),
                 eq(records),
                 eq(config.webhookAuthToken),
-            , anyOrNull())
+                anyOrNull(),
+            )
         }
     }
 

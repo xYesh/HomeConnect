@@ -410,7 +410,8 @@ class ExportViewModelTest {
                 eq("https://example.com/webhook"),
                 eq(records),
                 eq("test-token"),
-            , anyOrNull())
+                anyOrNull(),
+            )
         }
     }
 
@@ -517,7 +518,8 @@ class ExportViewModelTest {
                 eq("https://example.com/webhook"),
                 eq(records),
                 anyOrNull(),
-            , anyOrNull())
+                anyOrNull(),
+            )
         }
     }
 
@@ -558,7 +560,8 @@ class ExportViewModelTest {
                 eq("https://example.com/webhook"),
                 eq(records),
                 anyOrNull(),
-            , anyOrNull())
+                anyOrNull(),
+            )
         }
     }
 

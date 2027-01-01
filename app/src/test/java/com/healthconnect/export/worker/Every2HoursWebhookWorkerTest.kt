@@ -166,7 +166,8 @@ class Every2HoursWebhookWorkerTest {
                     eq(config.webhookUrl),
                     any(),
                     eq(config.webhookAuthToken),
-                , anyOrNull()),
+                    anyOrNull(),
+                ),
             ).thenReturn(WebhookResult.Success(200, "OK"))
 
             val worker = createWorker(config)
@@ -185,7 +186,8 @@ class Every2HoursWebhookWorkerTest {
                 eq(config.webhookUrl),
                 eq(listOf(todayRecord)),
                 eq(config.webhookAuthToken),
-            , anyOrNull())
+                anyOrNull(),
+            )
         }
     }
 
