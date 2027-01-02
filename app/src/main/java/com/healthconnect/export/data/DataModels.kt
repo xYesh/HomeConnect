@@ -363,9 +363,10 @@ data class SmsData(
 /**
  * One app's foreground time for the day, from Android's usage stats.
  *
- * `minutes` is the rounded `totalTimeInForeground`; `launches` is the app's
- * launch count (`appLaunchCount`, 0 below Android 10). Apps used for under a
- * minute, the launcher, System UI and this app itself are left out.
+ * `minutes` is the rounded `totalTimeInForeground`; `launches` counts the
+ * app's `ACTIVITY_RESUMED` usage events (times it came back to the foreground).
+ * Apps used for under a minute, the launcher, System UI and this app itself
+ * are left out.
  */
 @Serializable
 data class AppUsage(

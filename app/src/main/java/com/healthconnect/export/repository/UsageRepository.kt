@@ -6,7 +6,6 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Process
 import com.healthconnect.export.data.AppUsage
 import com.healthconnect.export.data.DailyHealthRecord
@@ -94,10 +93,9 @@ class UsageRepository(
         to: Long,
         excluded: Set<String>,
     ): UsageData? {
-        val stats =
-            (context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager)
-                ?.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, from, to)
-                ?: return null
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
+        val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, from, to) ?: return null
+        val (unlocks, opens) = readEvents(usm, from, to)
         val raw =
             stats.mapNotNull { stat ->
                 val pkg = stat.packageName ?: return@mapNotNull null
@@ -106,26 +104,37 @@ class UsageRepository(
                     packageName = pkg,
                     label = appLabel(pkg),
                     foregroundMillis = stat.totalTimeInForeground,
-                    launches = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) stat.appLaunchCount else 0,
+                    launches = opens[pkg] ?: 0,
                 )
             }
-        return buildUsage(raw, countUnlocks(from, to), excluded)
+        return buildUsage(raw, unlocks, excluded)
     }
 
-    /** Keyguard dismissals in the window: the closest thing to "how often I picked the phone up". */
-    private fun countUnlocks(
+    /**
+     * Reads the window's usage events once: keyguard dismissals (unlocks) and
+     * per-package `ACTIVITY_RESUMED` counts (how often an app came back to the
+     * foreground — UsageStats itself no longer exposes an app launch counter).
+     */
+    private fun readEvents(
+        usm: UsageStatsManager,
         from: Long,
         to: Long,
-    ): Int {
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return 0
-        val events = usm.queryEvents(from, to) ?: return 0
+    ): Pair<Int, Map<String, Int>> {
+        val events = usm.queryEvents(from, to) ?: return 0 to emptyMap()
         val event = UsageEvents.Event()
         var unlocks = 0
+        val opens = mutableMapOf<String, Int>()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.KEYGUARD_HIDDEN) unlocks++
+            when (event.eventType) {
+                UsageEvents.Event.KEYGUARD_HIDDEN -> unlocks++
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    val pkg = event.packageName
+                    if (!pkg.isNullOrBlank()) opens[pkg] = (opens[pkg] ?: 0) + 1
+                }
+            }
         }
-        return unlocks
+        return unlocks to opens
     }
 
     private fun appLabel(packageName: String): String =
