@@ -130,6 +130,73 @@ class UsageRepositoryTest {
         assertEquals(10 * minute, ev.foregroundMillis["a"])
     }
 
+    // ── attributedPackage (PWAs / WebAPKs) ────────────────────────────────
+
+    @Test
+    fun `attributedPackage attributes a chrome web app activity to its webapk`() {
+        assertEquals(
+            "org.chromium.webapk.abc_v2",
+            UsageRepository.attributedPackage(
+                "com.android.chrome",
+                "org.chromium.chrome.browser.webapps.SameTaskWebApkActivity",
+                "org.chromium.webapk.abc_v2",
+            ),
+        )
+    }
+
+    @Test
+    fun `attributedPackage keeps chrome for regular and custom tabs`() {
+        assertEquals(
+            "com.android.chrome",
+            UsageRepository.attributedPackage(
+                "com.android.chrome",
+                "org.chromium.chrome.browser.ChromeTabbedActivity",
+                "org.chromium.webapk.abc_v2",
+            ),
+        )
+        assertEquals(
+            "com.android.chrome",
+            UsageRepository.attributedPackage(
+                "com.android.chrome",
+                "org.chromium.chrome.browser.customtabs.CustomTabActivity",
+                "org.chromium.webapk.abc_v2",
+            ),
+        )
+    }
+
+    @Test
+    fun `attributedPackage falls back to the browser when the task root is not a webapk`() {
+        assertEquals(
+            "com.android.chrome",
+            UsageRepository.attributedPackage(
+                "com.android.chrome",
+                "org.chromium.chrome.browser.webapps.SameTaskWebApkActivity",
+                null,
+            ),
+        )
+        assertEquals(
+            "com.android.chrome",
+            UsageRepository.attributedPackage(
+                "com.android.chrome",
+                "org.chromium.chrome.browser.webapps.SameTaskWebApkActivity",
+                "com.android.chrome",
+            ),
+        )
+    }
+
+    @Test
+    fun `attributedPackage leaves other apps alone`() {
+        assertEquals(
+            "com.instagram.android",
+            UsageRepository.attributedPackage(
+                "com.instagram.android",
+                "com.instagram.android.activity.MainTabActivity",
+                "org.chromium.webapk.abc_v2",
+            ),
+        )
+        assertNull(UsageRepository.attributedPackage(null, null, null))
+    }
+
     @Test
     fun `aggregateEvents ignores system UI events`() {
         val ev =

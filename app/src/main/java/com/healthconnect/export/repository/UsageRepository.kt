@@ -12,6 +12,7 @@ import com.healthconnect.export.data.DailyHealthRecord
 import com.healthconnect.export.data.UsageData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.lang.reflect.Method
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -131,10 +132,28 @@ class UsageRepository(
         val points = mutableListOf<EventPoint>()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            points += EventPoint(event.eventType, event.packageName, event.timeStamp)
+            val pkg =
+                attributedPackage(
+                    packageName = event.packageName,
+                    className = event.className,
+                    taskRootPackage = taskRootPackage(event),
+                )
+            points += EventPoint(event.eventType, pkg, event.timeStamp)
         }
         return points
     }
+
+    /**
+     * `getTaskRootPackageName()` is `@SystemApi` since API 29 — hidden from the SDK but callable
+     * by normal apps. A missing method (or a reflection failure) just leaves web app time on the
+     * browser, as before.
+     */
+    private fun taskRootPackage(event: UsageEvents.Event): String? =
+        try {
+            taskRootPackageGetter?.invoke(event) as? String
+        } catch (_: ReflectiveOperationException) {
+            null
+        }
 
     private fun appLabel(packageName: String): String =
         try {
@@ -162,6 +181,34 @@ class UsageRepository(
     companion object {
         private const val MIN_FOREGROUND_MILLIS = 60_000L
         private const val SYSTEM_UI = "com.android.systemui"
+        private const val WEBAPK_PACKAGE_PREFIX = "org.chromium.webapk."
+        private const val CHROMIUM_WEBAPP_CLASS_PREFIX = "org.chromium.chrome.browser.webapps."
+
+        private val taskRootPackageGetter: Method? by lazy {
+            try {
+                UsageEvents.Event::class.java.getMethod("getTaskRootPackageName")
+            } catch (_: NoSuchMethodException) {
+                null
+            }
+        }
+
+        /**
+         * The package an event's time belongs to.
+         *
+         * An installed PWA (WebAPK) runs inside Chrome's web app activity, so the event names
+         * `com.android.chrome`; the task root is the web app's own `org.chromium.webapk.*`
+         * package (also when returning through Recents), which is how Digital Wellbeing splits
+         * PWAs out of Chrome. Attribute those to the web app — regular tabs and custom tabs
+         * keep their own package.
+         */
+        internal fun attributedPackage(
+            packageName: String?,
+            className: String?,
+            taskRootPackage: String?,
+        ): String? {
+            if (className == null || !className.startsWith(CHROMIUM_WEBAPP_CLASS_PREFIX)) return packageName
+            return taskRootPackage?.takeIf { it.startsWith(WEBAPK_PACKAGE_PREFIX) } ?: packageName
+        }
 
         /**
          * Pure aggregation of one day's usage events over [from]..[to] (epoch ms).

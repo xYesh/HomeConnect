@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.26] — 2027-01-02
+
+### Added
+- Installed PWAs (Chrome WebAPKs) are split out of Chrome in the `usage` section, matching Digital Wellbeing: events from Chrome's web app activities (`org.chromium.chrome.browser.webapps.*`) are attributed to the web app's own `org.chromium.webapk.*` package (task root, via the hidden `getTaskRootPackageName()`), so the PWA shows under its own label instead of folding into Chrome. Regular tabs and custom tabs stay Chrome; if the task root cannot be read the time stays on Chrome as before.
+
+---
+
 ## [1.25] — 2027-01-02
 
 ### Fixed

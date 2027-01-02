@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Version](https://img.shields.io/badge/version-1.25-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.26-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Russian](https://img.shields.io/badge/README-Russian-blue)](README.ru.md)
 
@@ -19,7 +19,7 @@ HomeConnect is a fork of [kas-cor/healthconnect-export](https://github.com/xYesh
 
 - **Daily export** — one day = one JSON file (`health_YYYY-MM-DD.json`)
 - **SMS export** — opt-in switch on the Export tab adds every SMS of the selected days to the same daily file (`sms`: sender, body, ISO time, type); it is delivered to the webhook together with the health data, and asks for the `READ_SMS` permission when switched on; OTP messages can be masked or excluded (see the SMS section)
-- **Screen-time export** — opt-in "Screen time" card on the Export tab adds a `usage` section (`total_minutes`, `unlocks`, and per-app `apps: [{package, app, minutes, launches}]`). Reads Android's usage **events**: per-app foreground minutes from `ACTIVITY_RESUMED` → `ACTIVITY_PAUSED` durations clipped to the local day, unlocks from `KEYGUARD_HIDDEN`, opens from foreground changes; the launcher, System UI, this app and apps under a minute are left out. Needs the "Usage access" special permission (`PACKAGE_USAGE_STATS`) — the card has a button that opens the system settings screen; without the grant the export refuses to run while the switch is on
+- **Screen-time export** — opt-in "Screen time" card on the Export tab adds a `usage` section (`total_minutes`, `unlocks`, and per-app `apps: [{package, app, minutes, launches}]`). Reads Android's usage **events**: per-app foreground minutes from `ACTIVITY_RESUMED` → `ACTIVITY_PAUSED` durations clipped to the local day, unlocks from `KEYGUARD_HIDDEN`, opens from foreground changes; the launcher, System UI, this app and apps under a minute are left out. Needs the "Usage access" special permission (`PACKAGE_USAGE_STATS`) — the card has a button that opens the system settings screen; without the grant the export refuses to run while the switch is on. Installed PWAs (Chrome WebAPKs) are attributed to their own `org.chromium.webapk.*` package via the task root (`getTaskRootPackageName()`), so they appear under their own name instead of folding into Chrome, as Digital Wellbeing does
 - **Local storage** — files saved on device (external files dir)
 - **Scheduled export** — daily or weekly via WorkManager
 - **Webhook delivery** — POST JSON to a URL (with optional Bearer auth, retry on failure)
@@ -110,7 +110,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Testing 🧪
 
 ```bash
-# Run all unit tests (444 tests)
+# Run all unit tests (448 tests)
 ./gradlew testDebugUnitTest
 
 # Coverage report + gate check
@@ -118,7 +118,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Open: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Test suites (444 total):**
+**Test suites (448 total):**
 
 | File | Tests | Scope |
 |---|---|---|
@@ -127,7 +127,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `DataModelsSerializationTest` | 46 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
 | `ServerCommandTest` | 3 | server command JSON (fields, defaults) and `command_id` only present on command answers |
 | `SmsRepositoryTest` | 15 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip and `hasAnyData()` |
-| `UsageRepositoryTest` | 19 | Screen-time export: event aggregation (RESUMED→PAUSED minutes, opens, screen-off, midnight edges, System UI ignored), per-app rounding/merging/excluded packages, `usage` JSON roundtrip, `attach` off/no access, config default, CSV columns |
+| `UsageRepositoryTest` | 23 | Screen-time export: event aggregation (RESUMED→PAUSED minutes, opens, screen-off, midnight edges, System UI ignored), per-app rounding/merging/excluded packages, `usage` JSON roundtrip, `attach` off/no access, config default, CSV columns |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: timestamp format/offset, ordering across zone offsets, 2000-per-day payload cap |
 | `LocalExportRepositoryTest` | 31 | File operations: save (JSON/CSV), list, cleanup, delete both formats, filename format |
 | `HighlightJsonSyntaxTest` | 31 | JSON syntax highlighting: strings, numbers, booleans, null, nested objects, arrays, escaped quotes |
