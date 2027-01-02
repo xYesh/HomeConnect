@@ -41,6 +41,20 @@ class UsageRepository(
         val launches: Int,
     )
 
+    /** One usage event reduced to what the day aggregation needs. */
+    data class EventPoint(
+        val type: Int,
+        val packageName: String?,
+        val timeStamp: Long,
+    )
+
+    /** Result of folding a day's usage events. */
+    data class DayEvents(
+        val unlocks: Int = 0,
+        val opens: Map<String, Int> = emptyMap(),
+        val foregroundMillis: Map<String, Long> = emptyMap(),
+    )
+
     /** True when the "Usage access" special permission is granted to this app. */
     fun hasAccess(): Boolean =
         try {
@@ -148,20 +162,6 @@ class UsageRepository(
     companion object {
         private const val MIN_FOREGROUND_MILLIS = 60_000L
         private const val SYSTEM_UI = "com.android.systemui"
-
-        /** One usage event reduced to what the day aggregation needs. */
-        data class EventPoint(
-            val type: Int,
-            val packageName: String?,
-            val timeStamp: Long,
-        )
-
-        /** Result of folding a day's usage events. */
-        data class DayEvents(
-            val unlocks: Int = 0,
-            val opens: Map<String, Int> = emptyMap(),
-            val foregroundMillis: Map<String, Long> = emptyMap(),
-        )
 
         /**
          * Pure aggregation of one day's usage events over [from]..[to] (epoch ms).
