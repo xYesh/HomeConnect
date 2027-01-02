@@ -161,15 +161,15 @@ class UsageRepository(
     }
 
     companion object {
-        private const val MIN_MINUTES = 1
+        private const val MIN_FOREGROUND_MILLIS = 60_000L
 
         /**
          * Pure aggregation: [raw] apps for one day → the serializable [UsageData].
          *
-         * Drops [excluded] packages, merges duplicate package rows, rounds
-         * milliseconds to minutes, keeps apps used at least [MIN_MINUTES], sorts
-         * by minutes descending (name as tiebreak) and sums the total. Returns
-         * null when nothing is left and there are no unlocks.
+         * Drops [excluded] packages, merges duplicate package rows, drops apps
+         * under a minute of foreground time, rounds milliseconds to minutes and
+         * sorts by minutes descending (name as tiebreak), summing the total.
+         * Returns null when nothing is left and there are no unlocks.
          */
         fun buildUsage(
             raw: List<RawApp>,
@@ -189,6 +189,7 @@ class UsageRepository(
             }
             val apps =
                 merged
+                    .filterValues { it.second >= MIN_FOREGROUND_MILLIS }
                     .map { (pkg, v) ->
                         AppUsage(
                             packageName = pkg,
@@ -197,7 +198,6 @@ class UsageRepository(
                             launches = v.third,
                         )
                     }
-                    .filter { it.minutes >= MIN_MINUTES }
                     .sortedWith(compareByDescending<AppUsage> { it.minutes }.thenBy { it.app })
             if (apps.isEmpty() && unlocks <= 0) return null
             return UsageData(totalMinutes = apps.sumOf { it.minutes }, unlocks = unlocks, apps = apps)
