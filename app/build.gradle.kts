@@ -16,8 +16,8 @@ android {
         applicationId = "com.yesh.homeconnect"
         minSdk = 28
         targetSdk = 37
-        versionCode = 29
-        versionName = "1.24"
+        versionCode = 30
+        versionName = "1.25"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

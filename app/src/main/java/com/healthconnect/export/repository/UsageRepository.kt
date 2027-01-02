@@ -17,8 +17,13 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /**
- * Reads the day's screen time (per-app foreground minutes + unlock count) from
- * Android's usage stats and adds it to the daily records as the `usage` section.
+ * Reads the day's screen time (per-app foreground minutes, app opens and
+ * unlock count) from Android's usage events and adds it to the daily records
+ * as the `usage` section.
+ *
+ * Minutes come from `ACTIVITY_RESUMED` → `ACTIVITY_PAUSED` durations clipped to
+ * the local day — not from `queryUsageStats(INTERVAL_DAILY)`, whose buckets do
+ * not line up with the calendar day (today read 216 min against a true 23 min).
  *
  * Opt-in like SMS: needs the "Usage access" special permission, granted by the
  * user on the system settings screen (`Settings.ACTION_USAGE_ACCESS_SETTINGS`)
@@ -94,55 +99,27 @@ class UsageRepository(
         excluded: Set<String>,
     ): UsageData? {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
-        val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, from, to) ?: return null
-        val (unlocks, opens) = readEvents(usm, from, to)
+        val day = aggregateEvents(readEventPoints(usm, from, to), from, to)
         val raw =
-            stats.mapNotNull { stat ->
-                val pkg = stat.packageName ?: return@mapNotNull null
-                if (stat.totalTimeInForeground <= 0L) return@mapNotNull null
-                RawApp(
-                    packageName = pkg,
-                    label = appLabel(pkg),
-                    foregroundMillis = stat.totalTimeInForeground,
-                    launches = opens[pkg] ?: 0,
-                )
+            day.foregroundMillis.mapNotNull { (pkg, millis) ->
+                if (millis <= 0L) null else RawApp(pkg, appLabel(pkg), millis, day.opens[pkg] ?: 0)
             }
-        return buildUsage(raw, unlocks, excluded)
+        return buildUsage(raw, day.unlocks, excluded)
     }
 
-    /**
-     * Reads the window's usage events once: keyguard dismissals (unlocks) and
-     * per-package app opens. An open is the first `ACTIVITY_RESUMED` of a
-     * foreground stretch (the previous foreground app was a different one, or
-     * the screen had gone off) — in-app activity changes and the notification
-     * shade (`com.android.systemui`) do not count. UsageStats itself no longer
-     * exposes an app launch counter.
-     */
-    private fun readEvents(
+    private fun readEventPoints(
         usm: UsageStatsManager,
         from: Long,
         to: Long,
-    ): Pair<Int, Map<String, Int>> {
-        val events = usm.queryEvents(from, to) ?: return 0 to emptyMap()
+    ): List<EventPoint> {
+        val events = usm.queryEvents(from, to) ?: return emptyList()
         val event = UsageEvents.Event()
-        var unlocks = 0
-        val opens = mutableMapOf<String, Int>()
-        var foreground: String? = null
+        val points = mutableListOf<EventPoint>()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            when (event.eventType) {
-                UsageEvents.Event.KEYGUARD_HIDDEN -> unlocks++
-                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> foreground = null
-                UsageEvents.Event.ACTIVITY_RESUMED -> {
-                    val pkg = event.packageName
-                    if (!pkg.isNullOrBlank() && pkg != "com.android.systemui") {
-                        if (foreground != pkg) opens[pkg] = (opens[pkg] ?: 0) + 1
-                        foreground = pkg
-                    }
-                }
-            }
+            points += EventPoint(event.eventType, event.packageName, event.timeStamp)
         }
-        return unlocks to opens
+        return points
     }
 
     private fun appLabel(packageName: String): String =
@@ -170,6 +147,94 @@ class UsageRepository(
 
     companion object {
         private const val MIN_FOREGROUND_MILLIS = 60_000L
+        private const val SYSTEM_UI = "com.android.systemui"
+
+        /** One usage event reduced to what the day aggregation needs. */
+        data class EventPoint(
+            val type: Int,
+            val packageName: String?,
+            val timeStamp: Long,
+        )
+
+        /** Result of folding a day's usage events. */
+        data class DayEvents(
+            val unlocks: Int = 0,
+            val opens: Map<String, Int> = emptyMap(),
+            val foregroundMillis: Map<String, Long> = emptyMap(),
+        )
+
+        /**
+         * Pure aggregation of one day's usage events over [from]..[to] (epoch ms).
+         *
+         * Foreground time comes from `ACTIVITY_RESUMED` → `ACTIVITY_PAUSED` /
+         * `ACTIVITY_STOPPED` pairs, clipped to the window (screen off closes the
+         * open session; `KEYGUARD_HIDDEN` counts unlocks). `opens` counts entries
+         * into the foreground from another app or after screen-off — re-resumes
+         * inside the same app do not count. An app already in front when the
+         * window starts is credited from [from] when its pause shows up, and a
+         * session still open at [to] is credited up to [to]. `com.android.systemui`
+         * is ignored so the notification shade neither opens an app nor ends one.
+         */
+        internal fun aggregateEvents(
+            points: List<EventPoint>,
+            from: Long,
+            to: Long,
+        ): DayEvents {
+            var unlocks = 0
+            val opens = mutableMapOf<String, Int>()
+            val foreground = mutableMapOf<String, Long>()
+            var current: String? = null
+            var since = 0L
+            var lastApp: String? = null
+            var started = false
+
+            fun close(at: Long) {
+                val pkg = current ?: return
+                if (at > since) foreground[pkg] = (foreground[pkg] ?: 0L) + (at - since)
+                current = null
+                since = 0L
+            }
+
+            for (point in points) {
+                val ts = point.timeStamp.coerceIn(from, to)
+                val pkg = point.packageName
+                when (point.type) {
+                    UsageEvents.Event.KEYGUARD_HIDDEN -> unlocks++
+                    UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
+                        close(ts)
+                        lastApp = null
+                        started = true
+                    }
+                    UsageEvents.Event.ACTIVITY_RESUMED ->
+                        if (!pkg.isNullOrBlank() && pkg != SYSTEM_UI) {
+                            started = true
+                            if (lastApp != pkg) {
+                                opens[pkg] = (opens[pkg] ?: 0) + 1
+                                lastApp = pkg
+                            }
+                            if (current != pkg) {
+                                close(ts)
+                                current = pkg
+                                since = ts
+                            }
+                        }
+                    UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
+                        if (!pkg.isNullOrBlank() && pkg != SYSTEM_UI) {
+                            if (current == pkg) {
+                                close(ts)
+                            } else if (!started && point.type == UsageEvents.Event.ACTIVITY_PAUSED && ts > from) {
+                                // Already in front when the window began: credit the slice inside the window.
+                                foreground[pkg] = (foreground[pkg] ?: 0L) + (ts - from)
+                                lastApp = pkg
+                                started = true
+                            }
+                        }
+                    }
+                }
+            }
+            close(to)
+            return DayEvents(unlocks, opens, foreground)
+        }
 
         /**
          * Pure aggregation: [raw] apps for one day → the serializable [UsageData].

@@ -1,5 +1,6 @@
 package com.healthconnect.export.repository
 
+import android.app.usage.UsageEvents
 import android.content.Context
 import com.healthconnect.export.data.AppUsage
 import com.healthconnect.export.data.CsvMapper
@@ -38,6 +39,114 @@ class UsageRepositoryTest {
         millis: Long,
         launches: Int = 0,
     ) = UsageRepository.RawApp(pkg, label, millis, launches)
+
+    // ── aggregateEvents (usage events → per-day minutes, opens, unlocks) ──
+
+    private val dayStart = 1_700_000_000_000L
+    private val minute = 60_000L
+
+    private fun at(minuteOfDay: Int) = dayStart + minuteOfDay * minute
+
+    private fun resumed(
+        pkg: String,
+        m: Int,
+    ) = UsageRepository.EventPoint(UsageEvents.Event.ACTIVITY_RESUMED, pkg, at(m))
+
+    private fun paused(
+        pkg: String,
+        m: Int,
+    ) = UsageRepository.EventPoint(UsageEvents.Event.ACTIVITY_PAUSED, pkg, at(m))
+
+    private fun screenOff(m: Int) = UsageRepository.EventPoint(UsageEvents.Event.SCREEN_NON_INTERACTIVE, null, at(m))
+
+    private fun unlock(m: Int) = UsageRepository.EventPoint(UsageEvents.Event.KEYGUARD_HIDDEN, null, at(m))
+
+    private fun aggregate(vararg points: UsageRepository.EventPoint) =
+        UsageRepository.aggregateEvents(points.toList(), dayStart, dayStart + 1440 * minute)
+
+    @Test
+    fun `aggregateEvents sums resumed to paused time per app`() {
+        val ev =
+            aggregate(
+                resumed("com.instagram.android", 10),
+                paused("com.instagram.android", 30),
+                resumed("com.android.chrome", 30),
+                paused("com.android.chrome", 50),
+            )
+        assertEquals(20 * minute, ev.foregroundMillis["com.instagram.android"])
+        assertEquals(20 * minute, ev.foregroundMillis["com.android.chrome"])
+        assertEquals(mapOf("com.instagram.android" to 1, "com.android.chrome" to 1), ev.opens)
+    }
+
+    @Test
+    fun `aggregateEvents does not count in-app resumes as a new open`() {
+        val ev = aggregate(resumed("a", 10), paused("a", 20), resumed("a", 20), paused("a", 30))
+        assertEquals(1, ev.opens["a"])
+        assertEquals(20 * minute, ev.foregroundMillis["a"])
+    }
+
+    @Test
+    fun `aggregateEvents counts an open per foreground change`() {
+        val ev =
+            aggregate(
+                resumed("a", 10),
+                paused("a", 20),
+                resumed("b", 20),
+                paused("b", 30),
+                resumed("a", 30),
+                paused("a", 40),
+            )
+        assertEquals(2, ev.opens["a"])
+        assertEquals(1, ev.opens["b"])
+    }
+
+    @Test
+    fun `aggregateEvents stops the session at screen off and resumes after unlock`() {
+        val ev =
+            aggregate(
+                resumed("a", 10),
+                screenOff(15),
+                paused("a", 16),
+                unlock(16),
+                resumed("a", 17),
+                paused("a", 20),
+            )
+        assertEquals(5 * minute + 3 * minute, ev.foregroundMillis["a"])
+        assertEquals(2, ev.opens["a"])
+        assertEquals(1, ev.unlocks)
+    }
+
+    @Test
+    fun `aggregateEvents credits an app already open at window start`() {
+        val ev = aggregate(paused("a", 5), resumed("b", 5), paused("b", 10))
+        assertEquals(5 * minute, ev.foregroundMillis["a"])
+        assertEquals(5 * minute, ev.foregroundMillis["b"])
+        assertEquals(1, ev.opens["b"])
+    }
+
+    @Test
+    fun `aggregateEvents closes an open session at window end`() {
+        val ev = aggregate(resumed("a", 1430))
+        assertEquals(10 * minute, ev.foregroundMillis["a"])
+    }
+
+    @Test
+    fun `aggregateEvents ignores system UI events`() {
+        val ev =
+            aggregate(
+                resumed("a", 10),
+                resumed("com.android.systemui", 12),
+                paused("com.android.systemui", 13),
+                paused("a", 20),
+                resumed("com.android.systemui", 30),
+                paused("com.android.systemui", 31),
+                resumed("a", 32),
+                paused("a", 40),
+            )
+        assertEquals(18 * minute, ev.foregroundMillis["a"])
+        assertEquals(1, ev.opens["a"])
+        assertNull(ev.opens["com.android.systemui"])
+    }
 
     @Test
     fun `buildUsage rounds minutes, sorts by usage and sums the total`() {

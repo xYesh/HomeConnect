@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.25] — 2027-01-02
+
+### Fixed
+- Screen-time minutes now come from usage **events** — `ACTIVITY_RESUMED` → `ACTIVITY_PAUSED` / `ACTIVITY_STOPPED` durations clipped to the local day — instead of `queryUsageStats(INTERVAL_DAILY)`, whose OS buckets do not line up with the calendar day (today read 216 min against 23 min in Digital Wellbeing). Minutes, opens and unlocks all come from one `queryEvents` pass per day: a session already open at midnight is credited from 00:00, one still open at the export moment up to that moment, screen-off closes it, and `com.android.systemui` events are ignored.
+
+---
+
 ## [1.24] — 2027-01-02
 
 ### Fixed
