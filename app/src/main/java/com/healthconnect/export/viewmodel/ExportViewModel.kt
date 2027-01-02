@@ -13,6 +13,7 @@ import com.healthconnect.export.data.*
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.LocalExportRepository
 import com.healthconnect.export.repository.SmsRepository
+import com.healthconnect.export.repository.UsageRepository
 import com.healthconnect.export.usecase.ExportDataUseCase
 import com.healthconnect.export.usecase.ExportStep
 import com.healthconnect.export.util.BatteryOptimization
@@ -49,6 +50,8 @@ data class ExportUiState(
     val smsRulesUrlError: String? = null,
     val commandUrl: String = "",
     val commandUrlError: String? = null,
+    val includeUsage: Boolean = false,
+    val usageAccessGranted: Boolean = false,
     val dateRangePreset: DateRangePreset = DateRangePreset.NONE,
     val startDate: LocalDate = LocalDate.now().minusDays(7),
     val endDate: LocalDate = LocalDate.now(),
@@ -97,6 +100,7 @@ class ExportViewModel(
     private val healthRepo = HealthConnectRepository(getApplication())
     private val localRepo = LocalExportRepository(getApplication())
     private val smsRepo = SmsRepository(getApplication())
+    private val usageRepo = UsageRepository(getApplication())
     private val exportUseCase = ExportDataUseCase(healthRepo, localRepo)
 
     private val releaseJson = Json { ignoreUnknownKeys = true }
@@ -149,6 +153,7 @@ class ExportViewModel(
         private const val KEY_SMS_OTP_MODE = "sms_otp_mode"
         private const val KEY_SMS_RULES_URL = "sms_rules_url"
         private const val KEY_COMMAND_URL = "command_url"
+        private const val KEY_INCLUDE_USAGE = "include_usage"
     }
 
     // Helper to get localized strings from resources
@@ -174,11 +179,13 @@ class ExportViewModel(
         loadSmsOtpMode()
         loadSmsRulesUrl()
         loadCommandUrl()
+        loadIncludeUsage()
         refreshDeliveryStatus()
         // A stale delivery pipeline must not wait for the next watchdog alarm:
         // the user is here now, so fill the gap right away.
         DeliveryWatchdog.catchUpIfStale(getApplication(), "app_start")
         refreshBatteryOptimizationStatus()
+        refreshUsageAccess()
         refreshLocalFiles()
         // Apply the retention policy on start (if enabled) so old files are
         // cleaned up even if no export happens for a while.
@@ -262,6 +269,34 @@ class ExportViewModel(
         prefs.edit().putString(KEY_COMMAND_URL, url).apply()
         _uiState.update { it.copy(commandUrl = url, commandUrlError = smsRulesUrlError(url)) }
         ServerCommandWorker.schedule(getApplication(), currentExportConfig())
+    }
+
+    private fun loadIncludeUsage() {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _uiState.update { it.copy(includeUsage = prefs.getBoolean(KEY_INCLUDE_USAGE, false)) }
+    }
+
+    /**
+     * Switches the screen-time (`usage`) export on or off. There is no runtime
+     * dialog for Usage access — the card shows a button that opens the system
+     * settings screen, and the switch stays on only if the grant exists.
+     */
+    fun setIncludeUsage(enabled: Boolean) {
+        val prefs = getApplication<Application>().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_INCLUDE_USAGE, enabled).apply()
+        val granted = usageRepo.hasAccess()
+        _uiState.update {
+            it.copy(
+                includeUsage = enabled,
+                usageAccessGranted = granted,
+                message = if (enabled && !granted) str(R.string.usage_access_required) else it.message,
+            )
+        }
+    }
+
+    /** Re-reads the Usage access grant (called on resume after the settings screen). */
+    fun refreshUsageAccess() {
+        _uiState.update { it.copy(usageAccessGranted = usageRepo.hasAccess()) }
     }
 
     private fun smsRulesUrlError(url: String): String? {
@@ -683,6 +718,7 @@ class ExportViewModel(
             smsOtpMode = s.smsOtpMode,
             smsRulesUrl = s.smsRulesUrl,
             commandUrl = s.commandUrl,
+            includeUsage = s.includeUsage,
         )
     }
 
@@ -741,12 +777,16 @@ class ExportViewModel(
     fun exportNow() {
         Log.d("ExportViewModel", "exportNow() called")
         val currentState = _uiState.value
-        if (currentState.selectedTypes.isEmpty() && !currentState.includeSms) {
+        if (currentState.selectedTypes.isEmpty() && !currentState.includeSms && !currentState.includeUsage) {
             _uiState.update { it.copy(message = str(R.string.vm_no_data_types)) }
             return
         }
         if (currentState.includeSms && !smsRepo.hasPermission()) {
             _uiState.update { it.copy(pendingSmsPermission = true, message = str(R.string.sms_permission_required)) }
+            return
+        }
+        if (currentState.includeUsage && !usageRepo.hasAccess()) {
+            _uiState.update { it.copy(usageAccessGranted = false, message = str(R.string.usage_access_required)) }
             return
         }
         if (currentState.startDate.isAfter(currentState.endDate)) {

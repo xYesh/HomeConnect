@@ -35,6 +35,7 @@ object ExportSettings {
     const val KEY_SMS_OTP_MODE = "sms_otp_mode"
     const val KEY_SMS_RULES_URL = "sms_rules_url"
     const val KEY_COMMAND_URL = "command_url"
+    const val KEY_INCLUDE_USAGE = "include_usage"
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -56,6 +57,7 @@ object ExportSettings {
             smsOtpMode = enumOf(prefs.getString(KEY_SMS_OTP_MODE, null), SmsOtpMode.entries, SmsOtpMode.FULL),
             smsRulesUrl = prefs.getString(KEY_SMS_RULES_URL, "") ?: "",
             commandUrl = prefs.getString(KEY_COMMAND_URL, "") ?: "",
+            includeUsage = prefs.getBoolean(KEY_INCLUDE_USAGE, false),
         )
     }
 

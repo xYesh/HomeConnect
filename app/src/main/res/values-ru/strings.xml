@@ -46,6 +46,11 @@
     <string name="sms_rules_url_label">URL правил OTP (необязательно)</string>
     <string name="sms_rules_url_placeholder" translatable="false">https://your-server/homeconnect/sms-rules.json</string>
     <string name="sms_rules_url_help">Запрашивается перед каждым экспортом (GET, JSON); если поле пустое или запрос не удался, используются встроенные правила или последние успешно полученные.</string>
+    <string name="usage_export">Экранное время</string>
+    <string name="usage_export_desc">Добавлять экранное время за день по приложениям (минуты, запуски) и число разблокировок в экспорт.</string>
+    <string name="usage_access_required">Разрешите доступ к статистике использования для экспорта экранного времени</string>
+    <string name="usage_access_hint">Доступ к статистике использования для HomeConnect выключен. Откройте экран настроек, выберите HomeConnect и включите доступ к статистике использования.</string>
+    <string name="usage_open_settings">Открыть настройки доступа</string>
 
     <!-- Server commands -->
     <string name="server_commands_title">Команды сервера</string>

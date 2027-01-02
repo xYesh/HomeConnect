@@ -15,6 +15,7 @@ import com.healthconnect.export.repository.LocalExportRepository
 import com.healthconnect.export.repository.ServerCommandRepository
 import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.repository.SmsRulesRepository
+import com.healthconnect.export.repository.UsageRepository
 import com.healthconnect.export.repository.WebhookRepository
 import com.healthconnect.export.repository.WebhookResult
 import com.healthconnect.export.util.ExportForegroundNotifier
@@ -70,6 +71,7 @@ class ServerCommandWorker(
     internal var healthRepo = HealthConnectRepository(applicationContext)
     internal var localRepo = LocalExportRepository(applicationContext)
     internal var smsRepo = SmsRepository(applicationContext)
+    internal var usageRepo = UsageRepository(applicationContext)
     internal var webhookRepo = WebhookRepository(applicationContext)
     internal var commandRepo = ServerCommandRepository(applicationContext)
 
@@ -101,18 +103,23 @@ class ServerCommandWorker(
                 try {
                     val rules = SmsRulesRepository.rulesFor(applicationContext, effective)
                     val records =
-                        smsRepo.attach(
-                            healthRepo.readPeriodInBatch(
-                                startDate = start,
-                                endDate = end,
-                                types = config.enabledTypes,
-                                selectedSourcePackage = config.selectedSourcePackage,
+                        usageRepo.attach(
+                            smsRepo.attach(
+                                healthRepo.readPeriodInBatch(
+                                    startDate = start,
+                                    endDate = end,
+                                    types = config.enabledTypes,
+                                    selectedSourcePackage = config.selectedSourcePackage,
+                                ),
+                                start,
+                                end,
+                                includeSms,
+                                otpMode,
+                                rules,
                             ),
                             start,
                             end,
-                            includeSms,
-                            otpMode,
-                            rules,
+                            config.includeUsage,
                         )
                     val withData = records.filter { it.hasAnyData() }
                     if (withData.isNotEmpty()) localRepo.saveRecords(withData, config)

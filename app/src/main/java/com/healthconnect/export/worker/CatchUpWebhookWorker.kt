@@ -6,6 +6,7 @@ import androidx.work.WorkerParameters
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.repository.SmsRulesRepository
+import com.healthconnect.export.repository.UsageRepository
 import com.healthconnect.export.repository.WebhookRepository
 import com.healthconnect.export.repository.WebhookResult
 import com.healthconnect.export.util.DeliveryLog
@@ -43,6 +44,7 @@ class CatchUpWebhookWorker(
     internal var healthRepo = HealthConnectRepository(applicationContext)
     internal var webhookRepo = WebhookRepository(applicationContext)
     internal var smsRepo = SmsRepository(applicationContext)
+    internal var usageRepo = UsageRepository(applicationContext)
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
@@ -75,19 +77,24 @@ class CatchUpWebhookWorker(
 
                 val smsRules = SmsRulesRepository.rulesFor(applicationContext, config)
                 val records =
-                    smsRepo
+                    usageRepo
                         .attach(
-                            healthRepo.readPeriodInBatch(
-                                startDate = start,
-                                endDate = today,
-                                types = config.enabledTypes,
-                                selectedSourcePackage = config.selectedSourcePackage,
+                            smsRepo.attach(
+                                healthRepo.readPeriodInBatch(
+                                    startDate = start,
+                                    endDate = today,
+                                    types = config.enabledTypes,
+                                    selectedSourcePackage = config.selectedSourcePackage,
+                                ),
+                                start,
+                                today,
+                                config.includeSms,
+                                config.smsOtpMode,
+                                smsRules,
                             ),
                             start,
                             today,
-                            config.includeSms,
-                            config.smsOtpMode,
-                            smsRules,
+                            config.includeUsage,
                         ).filter { it.hasAnyData() }
 
                 if (records.isEmpty()) {

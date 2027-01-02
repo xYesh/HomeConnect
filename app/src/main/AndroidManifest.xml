@@ -50,6 +50,13 @@
     <!-- READ_SMS implies telephony hardware; optional so tablets without SMS can install -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
+    <!-- Screen-time export (opt-in on the Export tab): per-app minutes + unlocks via
+         UsageStatsManager. A "special" app-op the user grants on the Settings screen
+         (Usage access), not a runtime dialog. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- Storage for local exports (legacy — scoped storage used on 33+) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

@@ -169,6 +169,7 @@ class WebhookManager(
                 smsOtpMode = state.smsOtpMode,
                 smsRulesUrl = state.smsRulesUrl,
                 commandUrl = state.commandUrl,
+                includeUsage = state.includeUsage,
             )
         DailyExportWorker.scheduleEvery2HoursWebhook(application, config)
         if (enabled) {
@@ -203,6 +204,7 @@ class WebhookManager(
                 smsOtpMode = state.smsOtpMode,
                 smsRulesUrl = state.smsRulesUrl,
                 commandUrl = state.commandUrl,
+                includeUsage = state.includeUsage,
             )
         DailyExportWorker.scheduleEvery2HoursWebhook(application, config)
     }

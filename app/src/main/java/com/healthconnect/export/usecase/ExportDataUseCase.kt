@@ -8,6 +8,7 @@ import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.LocalExportRepository
 import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.repository.SmsRulesRepository
+import com.healthconnect.export.repository.UsageRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -118,23 +119,28 @@ class ExportDataUseCase(
                 val readProgress = mutableListOf<ExportStep>()
                 val smsRules = SmsRulesRepository.rulesFor(context, config)
                 val records =
-                    SmsRepository(context).attach(
-                        healthRepo.readPeriodInBatch(
-                            startDate = startDate,
-                            endDate = endDate,
-                            types = config.enabledTypes,
-                            selectedSourcePackage = config.selectedSourcePackage,
-                            onPageProgress = { typeName, pageNumber ->
-                                synchronized(readProgress) {
-                                    readProgress.add(ExportStep.Progress("read:$typeName:$pageNumber"))
-                                }
-                            },
+                    UsageRepository(context).attach(
+                        SmsRepository(context).attach(
+                            healthRepo.readPeriodInBatch(
+                                startDate = startDate,
+                                endDate = endDate,
+                                types = config.enabledTypes,
+                                selectedSourcePackage = config.selectedSourcePackage,
+                                onPageProgress = { typeName, pageNumber ->
+                                    synchronized(readProgress) {
+                                        readProgress.add(ExportStep.Progress("read:$typeName:$pageNumber"))
+                                    }
+                                },
+                            ),
+                            startDate,
+                            endDate,
+                            config.includeSms,
+                            config.smsOtpMode,
+                            smsRules,
                         ),
                         startDate,
                         endDate,
-                        config.includeSms,
-                        config.smsOtpMode,
-                        smsRules,
+                        config.includeUsage,
                     )
                 // Emit collected page progress (copy outside synchronized to avoid emit inside critical section)
                 val progressSnapshot = synchronized(readProgress) { readProgress.toList() }

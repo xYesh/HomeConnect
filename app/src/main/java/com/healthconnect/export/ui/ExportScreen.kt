@@ -1,6 +1,8 @@
 package com.healthconnect.export.ui
 
 import android.Manifest
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -67,6 +69,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -90,6 +93,7 @@ import com.healthconnect.export.ui.components.ReleaseNotesDialog
 import com.healthconnect.export.ui.components.ScheduleCard
 import com.healthconnect.export.ui.components.ServerCommandsCard
 import com.healthconnect.export.ui.components.SmsCard
+import com.healthconnect.export.ui.components.UsageCard
 import com.healthconnect.export.ui.components.WebhookCard
 import com.healthconnect.export.viewmodel.ExportViewModel
 import com.healthconnect.export.viewmodel.UpdateCheckState
@@ -350,6 +354,7 @@ private fun ExportHomeContent(
     viewModel: ExportViewModel,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     LazyColumn(
         modifier =
             modifier
@@ -396,6 +401,18 @@ private fun ExportHomeContent(
             )
         }
         item {
+            UsageCard(
+                includeUsage = uiState.includeUsage,
+                accessGranted = uiState.usageAccessGranted,
+                onToggle = viewModel::setIncludeUsage,
+                onOpenSettings = {
+                    val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                    if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                },
+            )
+        }
+        item {
             DataSourceCard(
                 availableSources = uiState.availableSources,
                 selectedSourcePackage = uiState.selectedSourcePackage,
@@ -412,7 +429,7 @@ private fun ExportHomeContent(
                 progressDate = uiState.progressDate,
                 progressCurrent = uiState.progressCurrent,
                 progressTotal = uiState.progressTotal,
-                selectedTypesCount = uiState.selectedTypes.size + if (uiState.includeSms) 1 else 0,
+                selectedTypesCount = uiState.selectedTypes.size + if (uiState.includeSms) 1 else 0 + if (uiState.includeUsage) 1 else 0,
                 onExport = viewModel::exportNow,
                 onCancel = viewModel::cancelExportNow,
             )

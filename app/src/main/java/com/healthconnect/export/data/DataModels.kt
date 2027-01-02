@@ -96,6 +96,7 @@ data class DailyHealthRecord(
     @SerialName("speed") val speed: SpeedData? = null,
     @SerialName("menstruation") val menstruation: MenstruationData? = null,
     @SerialName("sms") val sms: SmsData? = null,
+    @SerialName("usage") val usage: UsageData? = null,
     @SerialName("metadata") val metadata: ExportMetadata,
 ) {
     /**
@@ -126,6 +127,7 @@ data class DailyHealthRecord(
             speed != null ||
             menstruation != null ||
             sms != null ||
+            usage != null ||
             !exercises.isNullOrEmpty() ||
             !nutrition.isNullOrEmpty()
 }
@@ -358,6 +360,33 @@ data class SmsData(
     @SerialName("messages") val messages: List<SmsMessage> = emptyList(),
 )
 
+/**
+ * One app's foreground time for the day, from Android's usage stats.
+ *
+ * `minutes` is the rounded `totalTimeInForeground`; `launches` is the app's
+ * launch count (`appLaunchCount`, 0 below Android 10). Apps used for under a
+ * minute, the launcher, System UI and this app itself are left out.
+ */
+@Serializable
+data class AppUsage(
+    @SerialName("package") val packageName: String,
+    @SerialName("app") val app: String,
+    @SerialName("minutes") val minutes: Int,
+    @SerialName("launches") val launches: Int = 0,
+)
+
+/**
+ * Screen time for the day, next to the health data: the per-app split plus the
+ * unlock count. Opt-in, like SMS — it only appears when the user granted the
+ * "Usage access" special permission in Settings.
+ */
+@Serializable
+data class UsageData(
+    @SerialName("total_minutes") val totalMinutes: Int,
+    @SerialName("unlocks") val unlocks: Int = 0,
+    @SerialName("apps") val apps: List<AppUsage> = emptyList(),
+)
+
 @Serializable
 data class ExportMetadata(
     @SerialName("app_version") val appVersion: String,
@@ -439,6 +468,8 @@ data class ExportConfig(
     val smsRulesUrl: String = "",
     /** Optional URL polled for [ServerCommand]s (export requests from the server). */
     val commandUrl: String = "",
+    /** Include the day's screen time (`usage` section: per-app minutes + unlocks). */
+    val includeUsage: Boolean = false,
 )
 
 @Serializable

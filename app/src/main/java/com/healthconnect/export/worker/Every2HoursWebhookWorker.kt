@@ -6,6 +6,7 @@ import com.healthconnect.export.data.ExportConfig
 import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.repository.SmsRulesRepository
+import com.healthconnect.export.repository.UsageRepository
 import com.healthconnect.export.repository.WebhookRepository
 import com.healthconnect.export.repository.WebhookResult
 import com.healthconnect.export.util.DeliveryLog
@@ -72,6 +73,7 @@ class Every2HoursWebhookWorker(
     private val healthRepo = HealthConnectRepository(applicationContext)
     private val webhookRepo = WebhookRepository(applicationContext)
     private val smsRepo = SmsRepository(applicationContext)
+    private val usageRepo = UsageRepository(applicationContext)
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
@@ -92,19 +94,24 @@ class Every2HoursWebhookWorker(
                 val today = LocalDate.now()
                 val smsRules = SmsRulesRepository.rulesFor(applicationContext, config)
                 val records =
-                    smsRepo
+                    usageRepo
                         .attach(
-                            healthRepo.readPeriodInBatch(
-                                startDate = today,
-                                endDate = today,
-                                types = config.enabledTypes,
-                                selectedSourcePackage = config.selectedSourcePackage,
+                            smsRepo.attach(
+                                healthRepo.readPeriodInBatch(
+                                    startDate = today,
+                                    endDate = today,
+                                    types = config.enabledTypes,
+                                    selectedSourcePackage = config.selectedSourcePackage,
+                                ),
+                                today,
+                                today,
+                                config.includeSms,
+                                config.smsOtpMode,
+                                smsRules,
                             ),
                             today,
                             today,
-                            config.includeSms,
-                            config.smsOtpMode,
-                            smsRules,
+                            config.includeUsage,
                         ).filter { it.hasAnyData() }
 
                 if (records.isEmpty()) {
@@ -145,7 +152,7 @@ class Every2HoursWebhookWorker(
             } ?: return ExportSettings.loadConfig(applicationContext)
 
         val persisted = ExportSettings.loadConfig(applicationContext)
-        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl, frequentWebhookMinutes = persisted.frequentWebhookMinutes)
+        val current = fromInput.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl, frequentWebhookMinutes = persisted.frequentWebhookMinutes, includeUsage = persisted.includeUsage)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(

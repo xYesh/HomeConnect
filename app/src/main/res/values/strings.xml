@@ -46,6 +46,11 @@
     <string name="sms_rules_url_label">OTP rules URL (optional)</string>
     <string name="sms_rules_url_placeholder" translatable="false">https://your-server/homeconnect/sms-rules.json</string>
     <string name="sms_rules_url_help">Fetched before each export (GET, JSON); built-in rules or the last good fetch are used when it is blank or fails.</string>
+    <string name="usage_export">Screen time</string>
+    <string name="usage_export_desc">Add the day\'s screen time per app (minutes, launches) and the unlock count to the export.</string>
+    <string name="usage_access_required">Allow Usage access to export screen time</string>
+    <string name="usage_access_hint">Usage access is off for HomeConnect. Open the settings screen, choose HomeConnect and turn Usage access on.</string>
+    <string name="usage_open_settings">Open usage access settings</string>
 
     <!-- Server commands -->
     <string name="server_commands_title">Server commands</string>

@@ -19,6 +19,7 @@ HomeConnect is a fork of [kas-cor/healthconnect-export](https://github.com/xYesh
 
 - **Daily export** — one day = one JSON file (`health_YYYY-MM-DD.json`)
 - **SMS export** — opt-in switch on the Export tab adds every SMS of the selected days to the same daily file (`sms`: sender, body, ISO time, type); it is delivered to the webhook together with the health data, and asks for the `READ_SMS` permission when switched on; OTP messages can be masked or excluded (see the SMS section)
+- **Screen-time export** — opt-in "Screen time" card on the Export tab adds a `usage` section (`total_minutes`, `unlocks`, and per-app `apps: [{package, app, minutes, launches}]`). Reads Android's `UsageStatsManager`: per-app foreground minutes from the daily usage stats, unlocks from `KEYGUARD_HIDDEN` events; the launcher, System UI, this app and apps under a minute are left out. Needs the "Usage access" special permission (`PACKAGE_USAGE_STATS`) — the card has a button that opens the system settings screen; without the grant the export refuses to run while the switch is on
 - **Local storage** — files saved on device (external files dir)
 - **Scheduled export** — daily or weekly via WorkManager
 - **Webhook delivery** — POST JSON to a URL (with optional Bearer auth, retry on failure)
@@ -53,6 +54,7 @@ MainActivity → ExportScreen (Compose) → ExportViewModel
   ├─ ScheduleManager           — schedule/cancel periodic exports
   ├─ HealthConnectRepository   — read Health Connect API (batch via TypeHandler)
   ├─ SmsRepository             — read SMS (`content://sms`) for the day and attach them to the record
+  ├─ UsageRepository           — read the day's screen time (UsageStatsManager: per-app minutes + unlocks) and attach it as `usage`
   ├─ LocalExportRepository     — save/read/delete JSON files
   ├─ WebhookRepository         — POST with retry
   ├─ DailyExportWorker         — scheduled background export (daily/weekly)
@@ -108,7 +110,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Testing 🧪
 
 ```bash
-# Run all unit tests (425 tests)
+# Run all unit tests (437 tests)
 ./gradlew testDebugUnitTest
 
 # Coverage report + gate check
@@ -116,7 +118,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Open: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Test suites (425 total):**
+**Test suites (437 total):**
 
 | File | Tests | Scope |
 |---|---|---|
@@ -125,6 +127,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `DataModelsSerializationTest` | 46 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
 | `ServerCommandTest` | 3 | server command JSON (fields, defaults) and `command_id` only present on command answers |
 | `SmsRepositoryTest` | 15 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip and `hasAnyData()` |
+| `UsageRepositoryTest` | 12 | Screen-time export: per-app aggregation (rounding, merging, excluded packages, sub-minute drop), `usage` JSON roundtrip, `attach` off/no access, config default, CSV columns |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: timestamp format/offset, ordering across zone offsets, 2000-per-day payload cap |
 | `LocalExportRepositoryTest` | 31 | File operations: save (JSON/CSV), list, cleanup, delete both formats, filename format |
 | `HighlightJsonSyntaxTest` | 31 | JSON syntax highlighting: strings, numbers, booleans, null, nested objects, arrays, escaped quotes |

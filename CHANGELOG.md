@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Optional Health Connect history access for older exports (#95, thanks @veelck). On supported devices the app offers access once per session when the range starts more than 30 days ago. Declining still allows export within the default window if the selected types are authorized.
 - The warning explains the 30 days before the first grant and updates after returning from settings.
+- Screen-time export: opt-in "Screen time" card on the Export tab adds a `usage` section to the daily record — `total_minutes`, `unlocks` and a per-app list `apps: [{package, app, minutes, launches}]` (foreground minutes sorted by usage; apps under a minute, the launcher, System UI and this app are left out). Reads Android's `UsageStatsManager` (`INTERVAL_DAILY` totals + `KEYGUARD_HIDDEN` events for unlocks); needs the "Usage access" special permission (`PACKAGE_USAGE_STATS`), granted on the system settings screen — the card has an "Open usage access settings" button while the grant is missing and the export refuses to run without it. Wired into the manual export, the daily worker, the frequent webhook worker, catch-up and server-commanded exports (`ExportConfig.includeUsage`, pref `include_usage`, refreshed at worker run time).
 
 ---
 

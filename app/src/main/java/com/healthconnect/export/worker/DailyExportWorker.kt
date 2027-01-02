@@ -10,6 +10,7 @@ import com.healthconnect.export.repository.HealthConnectRepository
 import com.healthconnect.export.repository.LocalExportRepository
 import com.healthconnect.export.repository.SmsRepository
 import com.healthconnect.export.repository.SmsRulesRepository
+import com.healthconnect.export.repository.UsageRepository
 import com.healthconnect.export.repository.WebhookRepository
 import com.healthconnect.export.repository.WebhookResult
 import com.healthconnect.export.util.DeliveryLog
@@ -125,6 +126,7 @@ class DailyExportWorker(
     private val localRepo = LocalExportRepository(applicationContext)
     private val webhookRepo = WebhookRepository(applicationContext)
     private val smsRepo = SmsRepository(applicationContext)
+    private val usageRepo = UsageRepository(applicationContext)
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
@@ -149,18 +151,23 @@ class DailyExportWorker(
                 // SMS rides along when the export is configured to include it.
                 val smsRules = SmsRulesRepository.rulesFor(applicationContext, config)
                 val records =
-                    smsRepo.attach(
-                        healthRepo.readPeriodInBatch(
-                            startDate = startDate,
-                            endDate = endDate,
-                            types = config.enabledTypes,
-                            selectedSourcePackage = config.selectedSourcePackage,
+                    usageRepo.attach(
+                        smsRepo.attach(
+                            healthRepo.readPeriodInBatch(
+                                startDate = startDate,
+                                endDate = endDate,
+                                types = config.enabledTypes,
+                                selectedSourcePackage = config.selectedSourcePackage,
+                            ),
+                            startDate,
+                            endDate,
+                            config.includeSms,
+                            config.smsOtpMode,
+                            smsRules,
                         ),
                         startDate,
                         endDate,
-                        config.includeSms,
-                        config.smsOtpMode,
-                        smsRules,
+                        config.includeUsage,
                     )
 
                 // The repository pre-seeds every day of the window, so "empty" means
@@ -218,7 +225,7 @@ class DailyExportWorker(
             )
         // The SMS switch is likewise read at run time: a job enqueued before the
         // switch was turned on must still export SMS (and vice versa).
-        val current = base.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl, frequentWebhookMinutes = persisted.frequentWebhookMinutes)
+        val current = base.copy(includeSms = persisted.includeSms, smsOtpMode = persisted.smsOtpMode, smsRulesUrl = persisted.smsRulesUrl, commandUrl = persisted.commandUrl, frequentWebhookMinutes = persisted.frequentWebhookMinutes, includeUsage = persisted.includeUsage)
         if (!ExportSettings.hasStoredWebhookUrl(applicationContext)) return current
 
         return current.copy(

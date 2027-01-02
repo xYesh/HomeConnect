@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     object : DefaultLifecycleObserver {
                         override fun onResume(owner: LifecycleOwner) {
                             viewModel.refreshHistoryAccess()
+                            viewModel.refreshUsageAccess()
                         }
                     }
                 lifecycle.addObserver(observer)
