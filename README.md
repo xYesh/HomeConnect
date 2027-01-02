@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Version](https://img.shields.io/badge/version-1.22-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.24-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Russian](https://img.shields.io/badge/README-Russian-blue)](README.ru.md)
 

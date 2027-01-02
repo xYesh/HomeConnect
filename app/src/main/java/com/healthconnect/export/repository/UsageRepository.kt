@@ -112,8 +112,11 @@ class UsageRepository(
 
     /**
      * Reads the window's usage events once: keyguard dismissals (unlocks) and
-     * per-package `ACTIVITY_RESUMED` counts (how often an app came back to the
-     * foreground — UsageStats itself no longer exposes an app launch counter).
+     * per-package app opens. An open is the first `ACTIVITY_RESUMED` of a
+     * foreground stretch (the previous foreground app was a different one, or
+     * the screen had gone off) — in-app activity changes and the notification
+     * shade (`com.android.systemui`) do not count. UsageStats itself no longer
+     * exposes an app launch counter.
      */
     private fun readEvents(
         usm: UsageStatsManager,
@@ -124,13 +127,18 @@ class UsageRepository(
         val event = UsageEvents.Event()
         var unlocks = 0
         val opens = mutableMapOf<String, Int>()
+        var foreground: String? = null
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             when (event.eventType) {
                 UsageEvents.Event.KEYGUARD_HIDDEN -> unlocks++
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> foreground = null
                 UsageEvents.Event.ACTIVITY_RESUMED -> {
                     val pkg = event.packageName
-                    if (!pkg.isNullOrBlank()) opens[pkg] = (opens[pkg] ?: 0) + 1
+                    if (!pkg.isNullOrBlank() && pkg != "com.android.systemui") {
+                        if (foreground != pkg) opens[pkg] = (opens[pkg] ?: 0) + 1
+                        foreground = pkg
+                    }
                 }
             }
         }
