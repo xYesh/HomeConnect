@@ -50,12 +50,20 @@ class UsageRepositoryTest {
     private fun resumed(
         pkg: String,
         m: Int,
-    ) = UsageRepository.EventPoint(UsageEvents.Event.ACTIVITY_RESUMED, pkg, at(m))
+        cls: String = "Main",
+    ) = UsageRepository.EventPoint(UsageEvents.Event.ACTIVITY_RESUMED, pkg, at(m), cls)
 
     private fun paused(
         pkg: String,
         m: Int,
-    ) = UsageRepository.EventPoint(UsageEvents.Event.ACTIVITY_PAUSED, pkg, at(m))
+        cls: String = "Main",
+    ) = UsageRepository.EventPoint(UsageEvents.Event.ACTIVITY_PAUSED, pkg, at(m), cls)
+
+    private fun stopped(
+        pkg: String,
+        m: Int,
+        cls: String = "Main",
+    ) = UsageRepository.EventPoint(UsageEvents.Event.ACTIVITY_STOPPED, pkg, at(m), cls)
 
     private fun screenOff(m: Int) = UsageRepository.EventPoint(UsageEvents.Event.SCREEN_NON_INTERACTIVE, null, at(m))
 
@@ -195,6 +203,33 @@ class UsageRepositoryTest {
             ),
         )
         assertNull(UsageRepository.attributedPackage(null, null, null))
+    }
+
+    @Test
+    fun `aggregateEvents keeps the session when an old activity stops after an in-app switch`() {
+        val ev =
+            aggregate(
+                resumed("a", 10, "Main"),
+                paused("a", 15, "Main"),
+                resumed("a", 15, "Detail"),
+                stopped("a", 16, "Main"),
+                paused("a", 40, "Detail"),
+            )
+        assertEquals(30 * minute, ev.foregroundMillis["a"])
+        assertEquals(1, ev.opens["a"])
+    }
+
+    @Test
+    fun `aggregateEvents ignores stops of activities that are not the resumed one`() {
+        val ev =
+            aggregate(
+                resumed("a", 10, "Main"),
+                resumed("b", 20, "Main"),
+                stopped("a", 25, "Main"),
+                paused("b", 30, "Main"),
+            )
+        assertEquals(10 * minute, ev.foregroundMillis["a"])
+        assertEquals(10 * minute, ev.foregroundMillis["b"])
     }
 
     @Test

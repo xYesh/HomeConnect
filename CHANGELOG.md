@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.27] — 2027-01-02
+
+### Fixed
+- Screen-time minutes are tracked per **resumed activity** (package + class) instead of per package: an in-app activity switch (old activity pauses, new one resumes) followed by the old activity's `ACTIVITY_STOPPED` event used to close the session — most of the time spent on multi-activity apps (Instagram, Reddit, Swiggy…) was silently dropped, making the day read ~25–30% lower than Digital Wellbeing. A pause/stop now only ends the session when it belongs to the activity that is actually resumed. +2 unit tests.
+
+---
+
 ## [1.26] — 2027-01-02
 
 ### Added

@@ -47,6 +47,7 @@ class UsageRepository(
         val type: Int,
         val packageName: String?,
         val timeStamp: Long,
+        val className: String? = null,
     )
 
     /** Result of folding a day's usage events. */
@@ -138,7 +139,7 @@ class UsageRepository(
                     className = event.className,
                     taskRootPackage = taskRootPackage(event),
                 )
-            points += EventPoint(event.eventType, pkg, event.timeStamp)
+            points += EventPoint(event.eventType, pkg, event.timeStamp, event.className)
         }
         return points
     }
@@ -215,12 +216,17 @@ class UsageRepository(
          *
          * Foreground time comes from `ACTIVITY_RESUMED` → `ACTIVITY_PAUSED` /
          * `ACTIVITY_STOPPED` pairs, clipped to the window (screen off closes the
-         * open session; `KEYGUARD_HIDDEN` counts unlocks). `opens` counts entries
-         * into the foreground from another app or after screen-off — re-resumes
-         * inside the same app do not count. An app already in front when the
-         * window starts is credited from [from] when its pause shows up, and a
-         * session still open at [to] is credited up to [to]. `com.android.systemui`
-         * is ignored so the notification shade neither opens an app nor ends one.
+         * open session; `KEYGUARD_HIDDEN` counts unlocks). Sessions are tracked by
+         * the *resumed activity* (package + class): an in-app activity switch
+         * pauses the old activity and resumes the new one without ending the
+         * app's time, and the old activity's later STOPPED event must not close
+         * the session — only the pause/stop of the currently resumed activity
+         * does. `opens` counts entries into the foreground from another app or
+         * after screen-off — re-resumes inside the same app do not count. An app
+         * already in front when the window starts is credited from [from] when
+         * its pause shows up, and a session still open at [to] is credited up to
+         * [to]. `com.android.systemui` is ignored so the notification shade
+         * neither opens an app nor ends one.
          */
         internal fun aggregateEvents(
             points: List<EventPoint>,
@@ -234,12 +240,25 @@ class UsageRepository(
             var since = 0L
             var lastApp: String? = null
             var started = false
+            var resumed: String? = null
 
             fun close(at: Long) {
                 val pkg = current ?: return
                 if (at > since) foreground[pkg] = (foreground[pkg] ?: 0L) + (at - since)
                 current = null
                 since = 0L
+            }
+
+            fun activityKey(pkg: String, className: String?): String = pkg + "|" + (className ?: "")
+
+            fun isResumedActivity(
+                pkg: String,
+                className: String?,
+            ): Boolean {
+                val key = resumed ?: return false
+                if (key == activityKey(pkg, className)) return true
+                // A pause/stop without a class name: fall back to the package.
+                return className.isNullOrBlank() && key.startsWith("$pkg|")
             }
 
             for (point in points) {
@@ -251,10 +270,12 @@ class UsageRepository(
                         close(ts)
                         lastApp = null
                         started = true
+                        resumed = null
                     }
                     UsageEvents.Event.ACTIVITY_RESUMED ->
                         if (!pkg.isNullOrBlank() && pkg != SYSTEM_UI) {
                             started = true
+                            resumed = activityKey(pkg, point.className)
                             if (lastApp != pkg) {
                                 opens[pkg] = (opens[pkg] ?: 0) + 1
                                 lastApp = pkg
@@ -267,8 +288,9 @@ class UsageRepository(
                         }
                     UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
                         if (!pkg.isNullOrBlank() && pkg != SYSTEM_UI) {
-                            if (current == pkg) {
-                                close(ts)
+                            if (isResumedActivity(pkg, point.className)) {
+                                resumed = null
+                                if (current == pkg) close(ts)
                             } else if (!started && point.type == UsageEvents.Event.ACTIVITY_PAUSED && ts > from) {
                                 // Already in front when the window began: credit the slice inside the window.
                                 foreground[pkg] = (foreground[pkg] ?: 0L) + (ts - from)

@@ -5,7 +5,7 @@
 [![Branches](https://raw.githubusercontent.com/xYesh/HomeConnect/main/badges/branches.svg)](https://github.com/xYesh/HomeConnect/actions/workflows/build-apk.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-purple)](https://kotlinlang.org)
-[![Version](https://img.shields.io/badge/version-1.26-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.27-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/kas-cor/healthconnect-export)](https://github.com/xYesh/HomeConnect/releases)
 [![Russian](https://img.shields.io/badge/README-Russian-blue)](README.ru.md)
 
@@ -110,7 +110,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Testing 🧪
 
 ```bash
-# Run all unit tests (448 tests)
+# Run all unit tests (450 tests)
 ./gradlew testDebugUnitTest
 
 # Coverage report + gate check
@@ -118,7 +118,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Open: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Test suites (448 total):**
+**Test suites (450 total):**
 
 | File | Tests | Scope |
 |---|---|---|
@@ -127,7 +127,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `DataModelsSerializationTest` | 46 | Roundtrip serialization: DailyHealthRecord, ExportConfig (incl. format/hour), enums, SpeedData, sourceDisplayName, `hasAnyData()`, detailed readings |
 | `ServerCommandTest` | 3 | server command JSON (fields, defaults) and `command_id` only present on command answers |
 | `SmsRepositoryTest` | 15 | SMS export: message type names, ISO time and day bucketing, `attach` off/denied, `sms` JSON roundtrip and `hasAnyData()` |
-| `UsageRepositoryTest` | 23 | Screen-time export: event aggregation (RESUMED→PAUSED minutes, opens, screen-off, midnight edges, System UI ignored), per-app rounding/merging/excluded packages, `usage` JSON roundtrip, `attach` off/no access, config default, CSV columns |
+| `UsageRepositoryTest` | 25 | Screen-time export: event aggregation (RESUMED→PAUSED minutes, opens, screen-off, midnight edges, System UI ignored), per-app rounding/merging/excluded packages, `usage` JSON roundtrip, `attach` off/no access, config default, CSV columns |
 | `HealthConnectReadingsTest` | 8 | Detailed readings: timestamp format/offset, ordering across zone offsets, 2000-per-day payload cap |
 | `LocalExportRepositoryTest` | 31 | File operations: save (JSON/CSV), list, cleanup, delete both formats, filename format |
 | `HighlightJsonSyntaxTest` | 31 | JSON syntax highlighting: strings, numbers, booleans, null, nested objects, arrays, escaped quotes |

@@ -110,7 +110,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Тестирование 🧪
 
 ```bash
-# Запустить все модульные тесты (448)
+# Запустить все модульные тесты (450)
 ./gradlew testDebugUnitTest
 
 # Отчёт покрытия + проверка порогов
@@ -118,7 +118,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Открыть: app/build/reports/jacoco/jacocoTestReport/html/index.html
 ```
 
-**Наборы тестов (всего 448):**
+**Наборы тестов (всего 450):**
 
 | Файл | Тестов | Что проверяет |
 |---|---|---|
@@ -127,7 +127,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `DataModelsSerializationTest` | 46 | Roundtrip-сериализация: DailyHealthRecord, ExportConfig (включая формат/час), enum-ы, SpeedData, sourceDisplayName, `hasAnyData()`, детальные измерения |
 | `ServerCommandTest` | 3 | JSON команд сервера (поля, значения по умолчанию) и `command_id` только в ответах на команду |
 | `SmsRepositoryTest` | 15 | Экспорт SMS: имена типов сообщений, ISO-время и разбиение по дням, `attach` выключен/нет разрешения, JSON-roundtrip секции `sms` и `hasAnyData()` |
-| `UsageRepositoryTest` | 23 | Экспорт экранного времени: агрегация по событиям (минуты RESUMED→PAUSED, открытия, выключение экрана, границы суток, System UI игнорируется), округление/слияние/исключённые пакеты, JSON-roundtrip секции `usage`, `attach` выключен/нет разрешения, значение по умолчанию в конфиге, колонки CSV |
+| `UsageRepositoryTest` | 25 | Экспорт экранного времени: агрегация по событиям (минуты RESUMED→PAUSED, открытия, выключение экрана, границы суток, System UI игнорируется), округление/слияние/исключённые пакеты, JSON-roundtrip секции `usage`, `attach` выключен/нет разрешения, значение по умолчанию в конфиге, колонки CSV |
 | `HealthConnectReadingsTest` | 8 | Детальные измерения: формат времени и смещение, порядок при разных зонах, лимит 2000 замеров в сутки |
 | `LocalExportRepositoryTest` | 31 | Файловые операции: сохранение (JSON/CSV), список, очистка, удаление обоих форматов, формат имени |
 | `HighlightJsonSyntaxTest` | 31 | Подсветка синтаксиса JSON: строки, числа, boolean, null, вложенные объекты, массивы, экранированные кавычки |
